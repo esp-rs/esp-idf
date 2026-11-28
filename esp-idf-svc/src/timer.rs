@@ -50,9 +50,67 @@ impl<'a> UnsafeCallback<'a> {
     }
 }
 
+/// On ESP-IDF before v6.1, dropping the timer while its callback runs can free the closure while it is still in use.
 pub struct EspTimer<'a> {
     handle: esp_timer_handle_t,
-    _callback: Box<dyn FnMut() + Send + 'a>,
+    #[cfg_attr(not(esp_idf_version_at_least_6_1_0), allow(dead_code))]
+    callback: Option<Callback<'a>>,
+}
+
+/// A `'static` closure can be freed after the timer, so its drop never waits for the callback.
+#[allow(dead_code)] // The closures are held, not read.
+enum Callback<'a> {
+    Static(Box<dyn FnMut() + Send + 'static>),
+    Borrowed(Box<dyn FnMut() + Send + 'a>),
+}
+
+#[cfg(esp_idf_version_at_least_6_1_0)]
+struct Deferred {
+    handle: esp_timer_handle_t,
+    _closure: Box<dyn FnMut() + Send + 'static>,
+}
+
+#[cfg(esp_idf_version_at_least_6_1_0)]
+extern "C" fn free_deferred(arg: *mut ffi::c_void) {
+    let deferred = unsafe { Box::from_raw(arg as *mut Deferred) };
+
+    // A one-shot timer may delete itself in its callback.
+    unsafe { esp_timer_delete(deferred.handle) };
+}
+
+/// Frees `closure` on the esp_timer task, after the callback that runs now; leaks it if that fails.
+#[cfg(esp_idf_version_at_least_6_1_0)]
+fn free_on_timer_task(closure: Box<dyn FnMut() + Send + 'static>) {
+    let deferred = Box::into_raw(Box::new(Deferred {
+        handle: ptr::null_mut(),
+        _closure: closure,
+    }));
+
+    let mut handle: esp_timer_handle_t = ptr::null_mut();
+    let created = unsafe {
+        esp_timer_create(
+            &esp_timer_create_args_t {
+                callback: Some(free_deferred),
+                name: b"rust-free\0" as *const _ as *const _,
+                arg: deferred as *mut _,
+                dispatch_method: esp_timer_dispatch_t_ESP_TIMER_TASK,
+                skip_unhandled_events: false,
+            },
+            &mut handle as *mut _,
+        )
+    } == ESP_OK;
+
+    if created {
+        unsafe { (*deferred).handle = handle };
+
+        if unsafe { esp_timer_start_once(handle, 0) } == ESP_OK {
+            return;
+        }
+
+        unsafe { esp_timer_delete(handle) };
+    }
+
+    ::log::error!("Timer: the callback closure is leaked");
 }
 
 impl EspTimer<'_> {
@@ -111,8 +169,42 @@ impl EspTimer<'_> {
 
 unsafe impl Send for EspTimer<'_> {}
 
+#[cfg(esp_idf_version_at_least_6_1_0)]
+impl EspTimer<'_> {
+    /// Stops the timer so that no callback can run after the closure is freed.
+    fn stop(&mut self) {
+        match self.callback.take() {
+            Some(Callback::Static(closure)) => {
+                self.cancel().unwrap();
+
+                // After a stop, `esp_timer_is_active` is true only while a callback runs.
+                if unsafe { esp_timer_is_active(self.handle) } {
+                    free_on_timer_task(closure);
+                } else {
+                    self.callback = Some(Callback::Static(closure));
+                }
+            }
+            callback => {
+                let rc = unsafe { esp_timer_stop_blocking(self.handle, crate::hal::delay::BLOCK) };
+
+                if rc == ESP_ERR_NOT_FINISHED {
+                    // An ISR timer: wait while its callback runs.
+                    while unsafe { esp_timer_is_active(self.handle) } {
+                        crate::hal::delay::FreeRtos::delay_ms(1);
+                    }
+                }
+
+                self.callback = callback;
+            }
+        }
+    }
+}
+
 impl Drop for EspTimer<'_> {
     fn drop(&mut self) {
+        #[cfg(esp_idf_version_at_least_6_1_0)]
+        self.stop();
+        #[cfg(not(esp_idf_version_at_least_6_1_0))]
         self.cancel().unwrap();
 
         while unsafe { esp_timer_delete(self.handle) } != ESP_OK {
@@ -215,7 +307,7 @@ where
     where
         F: FnMut() + Send + 'static,
     {
-        self.internal_timer(callback, false)
+        self.internal_timer(callback, false, Callback::Static)
     }
 
     /// Same as `timer` but does not wake the device from light sleep.
@@ -223,7 +315,7 @@ where
     where
         F: FnMut() + Send + 'static,
     {
-        self.internal_timer(callback, true)
+        self.internal_timer(callback, true, Callback::Static)
     }
 
     pub fn timer_async(&self) -> Result<EspAsyncTimer, EspError> {
@@ -258,11 +350,13 @@ where
     ///
     /// This "local borrowing" will only be possible to express in a safe way once/if `!Leak` types
     /// are introduced to Rust (i.e. the impossibility to "forget" a type and thus not call its destructor).
+    ///
+    /// On ESP-IDF v6.1 and later the destructor waits for a running callback, so do not drop the timer inside its callback or while holding a lock that the callback takes.
     pub unsafe fn timer_nonstatic<'a, F>(&self, callback: F) -> Result<EspTimer<'a>, EspError>
     where
         F: FnMut() + Send + 'a,
     {
-        self.internal_timer(callback, false)
+        self.internal_timer(callback, false, Callback::Borrowed)
     }
 
     /// # Safety
@@ -275,13 +369,14 @@ where
     where
         F: FnMut() + Send + 'a,
     {
-        self.internal_timer(callback, true)
+        self.internal_timer(callback, true, Callback::Borrowed)
     }
 
     fn internal_timer<'a, F>(
         &self,
         callback: F,
         skip_unhandled_events: bool,
+        wrap: fn(Box<dyn FnMut() + Send + 'a>) -> Callback<'a>,
     ) -> Result<EspTimer<'a>, EspError>
     where
         F: FnMut() + Send + 'a,
@@ -316,9 +411,16 @@ where
             )
         })?;
 
+        // An ISR callback does not run on the esp_timer task, so its drop must wait.
+        let callback = if T::is_isr() {
+            Callback::Borrowed(callback)
+        } else {
+            wrap(callback)
+        };
+
         Ok(EspTimer {
             handle,
-            _callback: callback,
+            callback: Some(callback),
         })
     }
 
@@ -335,6 +437,7 @@ where
                     }
                 },
                 skip_unhandled_events,
+                Callback::Static,
             )?
         };
 
