@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Eth: RGMII on the esp32s31 (`EthDriver::new_rgmii`), with the generic, VSC8541 and YT8531 PHYs
 - Eth: the KSZ8863 switch (`Ksz8863`, `EthDriver::new_ksz8863` and `new_ksz8863_port`), without its port mode and tail tagging
 
+### Fixed
+- MQTT client: an event whose ID the client does not know (such as `MQTT_EVENT_KEEPALIVE` of newer esp-mqtt versions) is skipped with a warning, instead of panicking with "Unknown message type". A received topic that is not valid UTF-8 is given as `None` with a warning, instead of panicking
+
 ## [0.54.2] - 2026-11-26
 
 ### Added

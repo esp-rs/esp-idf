@@ -505,7 +505,15 @@ impl<'a> EspMqttClient<'a> {
             url,
             conf,
             Box::new(move |event_handle| {
-                callback(EspMqttEvent::new(unsafe { event_handle.as_ref() }.unwrap()));
+                let event = EspMqttEvent::new(unsafe { event_handle.as_ref() }.unwrap());
+                if event.is_known() {
+                    callback(event);
+                } else {
+                    ::log::warn!(
+                        "EspMqttEvent: unknown event ID {}, ignoring",
+                        event.0.event_id
+                    );
+                }
             }),
         )
     }
@@ -1265,6 +1273,24 @@ impl<'a> EspMqttEvent<'a> {
         }))
     }
 
+    /// True for the event ids that `payload` converts.
+    #[allow(non_upper_case_globals, non_snake_case)]
+    fn is_known(&self) -> bool {
+        matches!(
+            self.0.event_id,
+            esp_mqtt_event_id_t_MQTT_EVENT_ERROR
+                | esp_mqtt_event_id_t_MQTT_EVENT_BEFORE_CONNECT
+                | esp_mqtt_event_id_t_MQTT_EVENT_CONNECTED
+                | esp_mqtt_event_id_t_MQTT_EVENT_DISCONNECTED
+                | esp_mqtt_event_id_t_MQTT_EVENT_SUBSCRIBED
+                | esp_mqtt_event_id_t_MQTT_EVENT_UNSUBSCRIBED
+                | esp_mqtt_event_id_t_MQTT_EVENT_PUBLISHED
+                | esp_mqtt_event_id_t_MQTT_EVENT_DATA
+                | esp_mqtt_event_id_t_MQTT_EVENT_DELETED
+        )
+    }
+
+    /// A received topic that is not UTF-8 is `None`, with a warning on each call.
     #[allow(non_upper_case_globals, non_snake_case)]
     pub fn payload(&self) -> EventPayload<'_, EspMqttError> {
         match self.0.event_id {
@@ -1297,12 +1323,18 @@ impl<'a> EspMqttEvent<'a> {
                     } else {
                         let len = self.0.topic_len;
 
-                        let topic = unsafe {
-                            let slice = slice::from_raw_parts(ptr as _, len.try_into().unwrap());
-                            core::str::from_utf8(slice).unwrap()
-                        };
+                        let slice =
+                            unsafe { slice::from_raw_parts(ptr as _, len.try_into().unwrap()) };
 
-                        Some(topic)
+                        match core::str::from_utf8(slice) {
+                            Ok(topic) => Some(topic),
+                            Err(_) => {
+                                ::log::warn!(
+                                    "EspMqttEvent: the topic is not valid UTF-8, giving None"
+                                );
+                                None
+                            }
+                        }
                     }
                 },
                 data: if self.0.data_len > 0 {
