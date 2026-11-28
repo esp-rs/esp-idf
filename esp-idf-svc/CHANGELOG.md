@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Eth: RGMII on the esp32s31 (`EthDriver::new_rgmii`), with the generic, VSC8541 and YT8531 PHYs
 - Eth: the KSZ8863 switch (`Ksz8863`, `EthDriver::new_ksz8863` and `new_ksz8863_port`), without its port mode and tail tagging
 
+### Fixed
+- Wi-Fi: `get_configuration` returns `ESP_ERR_INVALID_RESPONSE` when the driver holds an SSID or a password that is not valid UTF-8, instead of panicking (station) or returning a `str` that is not valid UTF-8 (access point), and for a stored auth mode that `AuthMethod` has no variant for, such as `WIFI_AUTH_OWE`, instead of panicking. `set_configuration` replaces such a stored configuration. `scan` logs a warning with the BSSID of each access point that it leaves out because its SSID is not valid UTF-8, and `get_ap_info` returns `ESP_ERR_INVALID_RESPONSE` for such an SSID instead of panicking
+
 ## [0.54.2] - 2026-11-26
 
 ### Added
