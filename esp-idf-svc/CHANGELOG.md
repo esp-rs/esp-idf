@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Eth: RGMII on the esp32s31 (`EthDriver::new_rgmii`), with the generic, VSC8541 and YT8531 PHYs
 - Eth: the KSZ8863 switch (`Ksz8863`, `EthDriver::new_ksz8863` and `new_ksz8863_port`), without its port mode and tail tagging
 
+### Fixed
+- HTTP client: `EspHttpConnection::read` returns `ESP_ERR_HTTP_EAGAIN` on a read timeout, instead of `EspError(-28679)`, which is not an ESP-IDF error code. `initiate_response` no longer fails for a `Content-Length` of 2^31 or more: the `int64_t` result of `esp_http_client_fetch_headers` was cut to 32 bits, so such a length became an error with the cut value
+- MQTT client: `publish`, `enqueue` and `subscribe` return `ESP_ERR_NO_MEM` when the outbox is full, instead of `EspError(-2)`, which is not an ESP-IDF error code. Code that tests `e.code() == -2` must test for `ESP_ERR_NO_MEM`
+
 ## [0.54.2] - 2026-11-26
 
 ### Added
