@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Eth: RGMII on the esp32s31 (`EthDriver::new_rgmii`), with the generic, VSC8541 and YT8531 PHYs
 - Eth: the KSZ8863 switch (`Ksz8863`, `EthDriver::new_ksz8863` and `new_ksz8863_port`), without its port mode and tail tagging
 
+### Fixed
+- NVS: `EspNvs::get_str` returns `ESP_ERR_INVALID_RESPONSE` for a stored value that is not valid UTF-8, instead of a `&str` that is not valid UTF-8. `EspNvsKeys::next_key` skips, with a warning, an entry whose key name is not valid UTF-8 or whose data type is unknown, instead of panicking
+
 ## [0.54.2] - 2026-11-26
 
 ### Added
