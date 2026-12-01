@@ -136,6 +136,14 @@ pub struct EspAsyncTimer {
     notification: Arc<Notification>,
 }
 
+impl RawHandle for EspAsyncTimer {
+    type Handle = esp_timer_handle_t;
+
+    fn handle(&self) -> Self::Handle {
+        self.timer.handle()
+    }
+}
+
 impl EspAsyncTimer {
     pub async fn after(&mut self, duration: Duration) -> Result<(), EspError> {
         self.timer.cancel()?;

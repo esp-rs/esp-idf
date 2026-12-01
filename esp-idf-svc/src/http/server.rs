@@ -1319,6 +1319,7 @@ pub mod ws {
 
     use crate::sys::*;
 
+    use crate::handle::RawHandle;
     use crate::private::common::Newtype;
     use crate::private::cstr::to_cstring_arg;
     use crate::private::mutex::{Condvar, Mutex};
@@ -1608,6 +1609,15 @@ pub mod ws {
     }
 
     unsafe impl Send for EspHttpWsDetachedSender {}
+
+    impl RawHandle for EspHttpWsDetachedSender {
+        /// The server; the session socket is [`EspHttpWsDetachedSender::session`]
+        type Handle = httpd_handle_t;
+
+        fn handle(&self) -> Self::Handle {
+            self.sd
+        }
+    }
 
     impl Clone for EspHttpWsDetachedSender {
         fn clone(&self) -> Self {

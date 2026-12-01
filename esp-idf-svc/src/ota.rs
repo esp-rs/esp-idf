@@ -104,6 +104,7 @@ pub use embedded_svc::ota::{FirmwareInfo, LoadResult, Slot, SlotState, UpdatePro
 
 use crate::sys::*;
 
+use crate::handle::RawHandle;
 use crate::io::EspIOError;
 use crate::private::{cstr::*, mutex};
 
@@ -727,6 +728,14 @@ impl Ota for EspOta {
     }
 }
 
+impl RawHandle for EspOtaUpdate<'_> {
+    type Handle = esp_ota_handle_t;
+
+    fn handle(&self) -> Self::Handle {
+        self.update_handle
+    }
+}
+
 unsafe impl Send for EspOtaUpdate<'_> {}
 
 impl io::ErrorType for EspOtaUpdate<'_> {
@@ -766,6 +775,15 @@ impl io::Write for EspOtaUpdate<'_> {
         EspOtaUpdate::flush(self)?;
 
         Ok(())
+    }
+}
+
+impl RawHandle for EspOtaUpdateFinished<'_> {
+    /// The updated app partition
+    type Handle = *const esp_partition_t;
+
+    fn handle(&self) -> Self::Handle {
+        self.update_partition
     }
 }
 

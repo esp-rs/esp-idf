@@ -19,16 +19,27 @@ use embedded_svc::eth::*;
         esp_idf_comp_espressif__dm9051_enabled,
         esp_idf_comp_espressif__w5500_enabled,
         esp_idf_comp_espressif__ksz8851snl_enabled,
+        esp_idf_comp_espressif__w6100_enabled,
+        esp_idf_comp_espressif__ch390_enabled,
+        esp_idf_comp_espressif__enc28j60_enabled,
+        esp_idf_comp_espressif__lan865x_enabled,
     )
 ))]
 use crate::hal::gpio;
+#[cfg(esp_idf_comp_espressif__ksz8863_enabled)]
+use crate::hal::i2c;
 #[cfg(any(
     esp_idf_eth_spi_ethernet_dm9051,
     esp_idf_comp_espressif__dm9051_enabled,
     esp_idf_eth_spi_ethernet_w5500,
     esp_idf_comp_espressif__w5500_enabled,
     esp_idf_eth_spi_ethernet_ksz8851snl,
-    esp_idf_comp_espressif__ksz8851snl_enabled
+    esp_idf_comp_espressif__ksz8851snl_enabled,
+    esp_idf_comp_espressif__w6100_enabled,
+    esp_idf_comp_espressif__ch390_enabled,
+    esp_idf_comp_espressif__enc28j60_enabled,
+    esp_idf_comp_espressif__lan865x_enabled,
+    esp_idf_comp_espressif__ksz8863_enabled
 ))]
 use crate::hal::{spi, units::Hertz};
 
@@ -82,6 +93,32 @@ pub enum RmiiEthChipset {
         )
     ))]
     KSZ80XX,
+    #[cfg(esp_idf_comp_espressif__adin1200_enabled)]
+    ADIN1200,
+    /// 10BASE-T1S. PLCA is set up with `esp_eth_ioctl` and the `LAN86XX_ETH_CMD_*` commands.
+    #[cfg(esp_idf_comp_espressif__lan867x_enabled)]
+    LAN867X,
+    /// A gigabit PHY, used here over RMII. Strap the chip for RMII, or switch it
+    /// with the `VSC8541_ETH_CMD_S_MAC_IFACE` ioctl before starting the driver.
+    #[cfg(esp_idf_comp_espressif__vsc8541_enabled)]
+    VSC8541,
+}
+
+/// The PHY of an RGMII link (see [`EthDriver::new_rgmii`]).
+#[cfg(all(esp32s31, esp_idf_eth_use_esp32_emac))]
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+pub enum RgmiiEthChipset {
+    /// Use the generic IEEE 802.3-compliant PHY driver.
+    Generic,
+    /// Strap the chip for RGMII, or switch it with the `VSC8541_ETH_CMD_S_MAC_IFACE`
+    /// ioctl before starting the driver. The RGMII clock delays are set with the
+    /// `VSC8541_ETH_CMD_S_RGMII_CLK_DELAY` ioctl.
+    #[cfg(esp_idf_comp_espressif__vsc8541_enabled)]
+    VSC8541,
+    /// The RGMII clock delays are set with the `YT8531_ETH_CMD_S_RGMII_CLK_DELAY` ioctl,
+    /// before starting the driver.
+    #[cfg(esp_idf_comp_espressif__yt8531_enabled)]
+    YT8531,
 }
 
 #[cfg(all(esp32, esp_idf_eth_use_esp32_emac))]
@@ -202,7 +239,11 @@ impl RmiiClockConfig<'_> {
     esp_idf_eth_spi_ethernet_w5500,
     esp_idf_comp_espressif__w5500_enabled,
     esp_idf_eth_spi_ethernet_ksz8851snl,
-    esp_idf_comp_espressif__ksz8851snl_enabled
+    esp_idf_comp_espressif__ksz8851snl_enabled,
+    esp_idf_comp_espressif__w6100_enabled,
+    esp_idf_comp_espressif__ch390_enabled,
+    esp_idf_comp_espressif__enc28j60_enabled,
+    esp_idf_comp_espressif__lan865x_enabled
 ))]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub enum SpiEthChipset {
@@ -211,6 +252,8 @@ pub enum SpiEthChipset {
         esp_idf_comp_espressif__dm9051_enabled
     ))]
     DM9051,
+    /// With the `espressif/w6100` component in the build, the `espressif/w5500`
+    /// component must be 2.x as well.
     #[cfg(any(esp_idf_eth_spi_ethernet_w5500, esp_idf_comp_espressif__w5500_enabled))]
     W5500,
     #[cfg(any(
@@ -218,6 +261,20 @@ pub enum SpiEthChipset {
         esp_idf_comp_espressif__ksz8851snl_enabled
     ))]
     KSZ8851SNL,
+    #[cfg(esp_idf_comp_espressif__w6100_enabled)]
+    W6100,
+    #[cfg(esp_idf_comp_espressif__ch390_enabled)]
+    CH390,
+    /// Needs the interrupt pin: polling is not supported.
+    ///
+    /// The chip has no auto-negotiation, so the link partner falls back to half duplex.
+    /// For full duplex, set both ends to it (`ETH_CMD_S_DUPLEX_MODE` on this side).
+    /// Revisions before B5 need an SPI clock of at least 8 MHz.
+    #[cfg(esp_idf_comp_espressif__enc28j60_enabled)]
+    ENC28J60,
+    /// 10BASE-T1S. PLCA is set up with `esp_eth_ioctl` and the `LAN86XX_ETH_CMD_*` commands.
+    #[cfg(esp_idf_comp_espressif__lan865x_enabled)]
+    LAN865X,
 }
 
 /// Source/mechanism to use for getting notifications/events from the emac.
@@ -241,7 +298,11 @@ pub enum SpiEthChipset {
     esp_idf_eth_spi_ethernet_w5500,
     esp_idf_comp_espressif__w5500_enabled,
     esp_idf_eth_spi_ethernet_ksz8851snl,
-    esp_idf_comp_espressif__ksz8851snl_enabled
+    esp_idf_comp_espressif__ksz8851snl_enabled,
+    esp_idf_comp_espressif__w6100_enabled,
+    esp_idf_comp_espressif__ch390_enabled,
+    esp_idf_comp_espressif__enc28j60_enabled,
+    esp_idf_comp_espressif__lan865x_enabled
 ))]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub struct SpiEventSource<'d> {
@@ -270,7 +331,11 @@ pub struct SpiEventSource<'d> {
     esp_idf_eth_spi_ethernet_w5500,
     esp_idf_comp_espressif__w5500_enabled,
     esp_idf_eth_spi_ethernet_ksz8851snl,
-    esp_idf_comp_espressif__ksz8851snl_enabled
+    esp_idf_comp_espressif__ksz8851snl_enabled,
+    esp_idf_comp_espressif__w6100_enabled,
+    esp_idf_comp_espressif__ch390_enabled,
+    esp_idf_comp_espressif__enc28j60_enabled,
+    esp_idf_comp_espressif__lan865x_enabled
 ))]
 impl<'d> SpiEventSource<'d> {
     /// Instead of getting informed by an interrupt pin about updates/changes from the emac, the
@@ -405,6 +470,17 @@ impl Default for EthConfiguration {
 }
 
 pub struct RmiiEth;
+
+#[cfg(all(esp32s31, esp_idf_eth_use_esp32_emac))]
+pub struct RgmiiEth;
+
+/// Port P3 of a [`Ksz8863`], the one wired to the EMAC.
+#[cfg(esp_idf_comp_espressif__ksz8863_enabled)]
+pub struct Ksz8863Eth;
+
+/// Port P1 or P2 of a [`Ksz8863`].
+#[cfg(esp_idf_comp_espressif__ksz8863_enabled)]
+pub struct Ksz8863PortEth;
 
 pub struct OpenEth;
 
@@ -565,6 +641,40 @@ impl<'d> EthDriver<'d, RmiiEth> {
 
         Ok(eth)
     }
+
+    /// A link to another MAC over RMII, with no PHY in between: the EMAC of another
+    /// chip, or a port of a switch IC which boots unmanaged.
+    ///
+    /// There is no SMI and no auto-negotiation, so both ends must use the same speed
+    /// and duplex. This end starts at 100 Mbps full duplex; change it with the
+    /// `ETH_CMD_S_SPEED` and `ETH_CMD_S_DUPLEX_MODE` ioctls.
+    ///
+    /// `rst`, if given, is pulsed low when the driver is created, e.g. to reset the switch IC.
+    #[cfg(esp_idf_comp_espressif__eth_dummy_phy_enabled)]
+    #[allow(clippy::too_many_arguments)]
+    pub fn new_rmii_without_phy(
+        _mac: crate::hal::mac::MAC<'d>,
+        _rmii_rdx0: gpio::Gpio25<'d>,
+        _rmii_rdx1: gpio::Gpio26<'d>,
+        _rmii_crs_dv: gpio::Gpio27<'d>,
+        _rmii_txd1: gpio::Gpio22<'d>,
+        _rmii_tx_en: gpio::Gpio21<'d>,
+        _rmii_txd0: gpio::Gpio19<'d>,
+        rmii_ref_clk_config: RmiiClockConfig<'d>,
+        rst: Option<impl gpio::OutputPin + 'd>,
+        config: &EthConfiguration,
+        sysloop: EspSystemEventLoop,
+    ) -> Result<Self, EspError> {
+        let phy_cfg = Self::eth_phy_default_config(rst.map(|rst| rst.pin() as _), None);
+
+        Self::init(
+            Self::rmii_mac(config, -1, -1, &rmii_ref_clk_config),
+            unsafe { esp_eth_phy_new_dummy(&phy_cfg) },
+            None,
+            RmiiEth {},
+            sysloop,
+        )
+    }
 }
 
 #[cfg(all(not(esp32), esp_idf_eth_use_esp32_emac))]
@@ -628,14 +738,14 @@ impl<'d> EthDriver<'d, RmiiEth> {
     ) -> Result<Self, EspError> {
         let rst = rst.map(|rst| rst.pin() as _);
 
-        let data_pins = eth_mac_rmii_gpio_config_t {
-            tx_en_num: rmii_tx_en.pin() as _,
-            txd0_num: rmii_txd0.pin() as _,
-            txd1_num: rmii_txd1.pin() as _,
-            crs_dv_num: rmii_crs_dv.pin() as _,
-            rxd0_num: rmii_rdx0.pin() as _,
-            rxd1_num: rmii_rdx1.pin() as _,
-        };
+        let data_pins = Self::rmii_data_pins(
+            &rmii_rdx0,
+            &rmii_rdx1,
+            &rmii_crs_dv,
+            &rmii_txd1,
+            &rmii_tx_en,
+            &rmii_txd0,
+        );
 
         let eth = Self::init(
             Self::rmii_mac(
@@ -653,10 +763,400 @@ impl<'d> EthDriver<'d, RmiiEth> {
 
         Ok(eth)
     }
+
+    /// A link to another MAC over RMII, with no PHY in between: the EMAC of another
+    /// chip, or a port of a switch IC which boots unmanaged.
+    ///
+    /// There is no SMI and no auto-negotiation, so both ends must use the same speed
+    /// and duplex. This end starts at 100 Mbps full duplex; change it with the
+    /// `ETH_CMD_S_SPEED` and `ETH_CMD_S_DUPLEX_MODE` ioctls.
+    ///
+    /// `rst`, if given, is pulsed low when the driver is created, e.g. to reset the switch IC.
+    #[cfg(esp_idf_comp_espressif__eth_dummy_phy_enabled)]
+    #[allow(clippy::too_many_arguments)]
+    pub fn new_rmii_without_phy(
+        _mac: crate::hal::mac::MAC<'d>,
+        rmii_rdx0: impl gpio::InputPin + 'd,
+        rmii_rdx1: impl gpio::InputPin + 'd,
+        rmii_crs_dv: impl gpio::InputPin + 'd,
+        rmii_txd1: impl gpio::OutputPin + 'd,
+        rmii_tx_en: impl gpio::OutputPin + 'd,
+        rmii_txd0: impl gpio::OutputPin + 'd,
+        rmii_ref_clk_config: RmiiClockConfig<'d>,
+        rst: Option<impl gpio::OutputPin + 'd>,
+        config: &EthConfiguration,
+        sysloop: EspSystemEventLoop,
+    ) -> Result<Self, EspError> {
+        let data_pins = Self::rmii_data_pins(
+            &rmii_rdx0,
+            &rmii_rdx1,
+            &rmii_crs_dv,
+            &rmii_txd1,
+            &rmii_tx_en,
+            &rmii_txd0,
+        );
+
+        let phy_cfg = Self::eth_phy_default_config(rst.map(|rst| rst.pin() as _), None);
+
+        Self::init(
+            Self::rmii_mac(config, -1, -1, &rmii_ref_clk_config, data_pins),
+            unsafe { esp_eth_phy_new_dummy(&phy_cfg) },
+            None,
+            RmiiEth {},
+            sysloop,
+        )
+    }
+}
+
+#[cfg(all(esp32s31, esp_idf_eth_use_esp32_emac))]
+impl<'d> EthDriver<'d, RgmiiEth> {
+    /// Gigabit Ethernet over RGMII. The pins can be any the EMAC can be routed to;
+    /// ESP-IDF rejects the others.
+    ///
+    /// `rgmii_tx_clk` outputs the transmit clock, `rgmii_rx_clk` takes the receive
+    /// clock of the PHY. `phy_ref_clk`, if given, outputs a 50 MHz reference clock
+    /// for a PHY without its own crystal.
+    #[allow(clippy::too_many_arguments)]
+    pub fn new_rgmii(
+        _mac: crate::hal::mac::MAC<'d>,
+        rgmii_tx_clk: impl gpio::OutputPin + 'd,
+        rgmii_tx_ctl: impl gpio::OutputPin + 'd,
+        rgmii_txd0: impl gpio::OutputPin + 'd,
+        rgmii_txd1: impl gpio::OutputPin + 'd,
+        rgmii_txd2: impl gpio::OutputPin + 'd,
+        rgmii_txd3: impl gpio::OutputPin + 'd,
+        rgmii_rx_clk: impl gpio::InputPin + 'd,
+        rgmii_rx_ctl: impl gpio::InputPin + 'd,
+        rgmii_rxd0: impl gpio::InputPin + 'd,
+        rgmii_rxd1: impl gpio::InputPin + 'd,
+        rgmii_rxd2: impl gpio::InputPin + 'd,
+        rgmii_rxd3: impl gpio::InputPin + 'd,
+        rgmii_mdc: impl gpio::OutputPin + 'd,
+        rgmii_mdio: impl gpio::InputPin + gpio::OutputPin + 'd,
+        phy_ref_clk: Option<impl gpio::OutputPin + 'd>,
+        rst: Option<impl gpio::OutputPin + 'd>,
+        chipset: RgmiiEthChipset,
+        phy_addr: Option<u32>,
+        config: &EthConfiguration,
+        sysloop: EspSystemEventLoop,
+    ) -> Result<Self, EspError> {
+        let mut esp32_config =
+            Self::eth_esp32_emac_default_config(rgmii_mdc.pin() as _, rgmii_mdio.pin() as _);
+
+        esp32_config.interface = eth_data_interface_t_EMAC_DATA_INTERFACE_RGMII;
+        esp32_config.clock_config = eth_mac_clock_config_t {
+            rgmii: eth_mac_clock_config_t__bindgen_ty_3 {
+                clock_rx_gpio: rgmii_rx_clk.pin() as _,
+                clock_tx_gpio: rgmii_tx_clk.pin() as _,
+                clock_phy_ref_gpio: phy_ref_clk.map(|pin| pin.pin() as _).unwrap_or(-1),
+            },
+        };
+        esp32_config.emac_dataif_gpio = eth_mac_dataif_gpio_config_t {
+            rgmii: eth_mac_rgmii_gpio_config_t {
+                tx_ctl_num: rgmii_tx_ctl.pin() as _,
+                txd0_num: rgmii_txd0.pin() as _,
+                txd1_num: rgmii_txd1.pin() as _,
+                txd2_num: rgmii_txd2.pin() as _,
+                txd3_num: rgmii_txd3.pin() as _,
+                rx_ctl_num: rgmii_rx_ctl.pin() as _,
+                rxd0_num: rgmii_rxd0.pin() as _,
+                rxd1_num: rgmii_rxd1.pin() as _,
+                rxd2_num: rgmii_rxd2.pin() as _,
+                rxd3_num: rgmii_rxd3.pin() as _,
+            },
+        };
+        // The ESP-IDF default for this chip
+        esp32_config.dma_burst_len = eth_mac_dma_burst_len_t_ETH_DMA_BURST_LEN_16;
+
+        let mac =
+            unsafe { esp_eth_mac_new_esp32(&esp32_config, &Self::eth_mac_config(config, 0, 0)) };
+
+        let phy_cfg = Self::eth_phy_default_config(rst.map(|rst| rst.pin() as _), phy_addr);
+
+        let phy = match chipset {
+            RgmiiEthChipset::Generic => unsafe { esp_eth_phy_new_generic(&phy_cfg) },
+            #[cfg(esp_idf_comp_espressif__vsc8541_enabled)]
+            RgmiiEthChipset::VSC8541 => unsafe { esp_eth_phy_new_vsc8541(&phy_cfg) },
+            #[cfg(esp_idf_comp_espressif__yt8531_enabled)]
+            RgmiiEthChipset::YT8531 => unsafe { esp_eth_phy_new_yt8531(&phy_cfg) },
+        };
+
+        Self::init(mac, phy, None, RgmiiEth {}, sysloop)
+    }
+}
+
+/// Port P1 or P2 of a [`Ksz8863`].
+#[cfg(esp_idf_comp_espressif__ksz8863_enabled)]
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+pub enum Ksz8863Port {
+    P1,
+    P2,
+}
+
+/// A KSZ8863 switch: ports P1 and P2 have PHYs, port P3 is wired to the EMAC over RMII.
+///
+/// The ESP32 reaches the registers of the switch over SPI or I2C. Its SMI is not
+/// IEEE 802.3 compliant, so the EMAC does not use SMI with it.
+///
+/// The traffic of the ESP32 goes through P3 ([`EthDriver::new_ksz8863`]). P1 and P2
+/// can have drivers too ([`EthDriver::new_ksz8863_port`]), for their link state and
+/// their configuration. The port mode of the ESP-IDF driver (P1 and P2 as two separate
+/// interfaces) and its tail tagging are not supported.
+///
+/// The ESP-IDF driver keeps its state in globals, so only one `Ksz8863` can exist at a
+/// time. It also links the new ESP-IDF I2C driver, even when SPI is used, and ESP-IDF
+/// aborts at boot when the legacy I2C driver of `esp_idf_hal::i2c::I2cDriver` is
+/// linked as well.
+#[cfg(esp_idf_comp_espressif__ksz8863_enabled)]
+pub struct Ksz8863<'d> {
+    i2c_bus: i2c_master_bus_handle_t,
+    _p: PhantomData<&'d mut ()>,
+}
+
+#[cfg(esp_idf_comp_espressif__ksz8863_enabled)]
+impl<'d> Ksz8863<'d> {
+    /// Reach the registers over SPI, as a device on the bus of `driver`.
+    ///
+    /// `rst`, if given, resets the switch.
+    pub fn new_spi(
+        driver: &'d spi::SpiDriver<'d>,
+        cs: impl gpio::OutputPin + 'd,
+        baudrate: Hertz,
+        rst: Option<impl gpio::OutputPin + 'd>,
+    ) -> Result<Self, EspError> {
+        let mut spi_config = ksz8863_ctrl_spi_config_t {
+            host_id: driver.host(),
+            clock_speed_hz: baudrate.0 as _,
+            spics_io_num: cs.pin() as _,
+        };
+
+        let mut config = ksz8863_ctrl_intf_config_t {
+            host_mode: ksz8863_intf_mode_t_KSZ8863_SPI_MODE,
+            __bindgen_anon_1: ksz8863_ctrl_intf_config_t__bindgen_ty_1 {
+                spi_dev_config: &mut spi_config,
+            },
+        };
+
+        Self::init(&mut config, ptr::null_mut(), rst)
+    }
+
+    /// Reach the registers over I2C, at the default address of the switch. The I2C
+    /// bus is used for the switch only.
+    ///
+    /// `rst`, if given, resets the switch.
+    pub fn new_i2c<I: i2c::I2c + 'd>(
+        _i2c: I,
+        sda: impl gpio::InputPin + gpio::OutputPin + 'd,
+        scl: impl gpio::InputPin + gpio::OutputPin + 'd,
+        baudrate: Hertz,
+        rst: Option<impl gpio::OutputPin + 'd>,
+    ) -> Result<Self, EspError> {
+        let mut bus_config = i2c_master_bus_config_t {
+            i2c_port: I::port() as _,
+            sda_io_num: sda.pin() as _,
+            scl_io_num: scl.pin() as _,
+            __bindgen_anon_1: i2c_master_bus_config_t__bindgen_ty_1 {
+                clk_source: soc_periph_i2c_clk_src_t_I2C_CLK_SRC_DEFAULT,
+            },
+            glitch_ignore_cnt: 7,
+            ..Default::default()
+        };
+        bus_config.flags.set_enable_internal_pullup(1);
+
+        let mut i2c_bus = ptr::null_mut();
+        esp!(unsafe { i2c_new_master_bus(&bus_config, &mut i2c_bus) })?;
+
+        let mut i2c_config = ksz8863_ctrl_i2c_config_t {
+            dev_addr: KSZ8863_I2C_DEV_ADDR as _,
+            scl_speed_hz: baudrate.0,
+            i2c_port: I::port() as _,
+            bus_handle: i2c_bus,
+        };
+
+        let mut config = ksz8863_ctrl_intf_config_t {
+            host_mode: ksz8863_intf_mode_t_KSZ8863_I2C_MODE,
+            __bindgen_anon_1: ksz8863_ctrl_intf_config_t__bindgen_ty_1 {
+                i2c_dev_config: &mut i2c_config,
+            },
+        };
+
+        Self::init(&mut config, i2c_bus, rst)
+    }
+
+    fn init(
+        config: &mut ksz8863_ctrl_intf_config_t,
+        i2c_bus: i2c_master_bus_handle_t,
+        rst: Option<impl gpio::OutputPin + 'd>,
+    ) -> Result<Self, EspError> {
+        if let Err(err) = esp!(unsafe { ksz8863_ctrl_intf_init(config) }) {
+            if !i2c_bus.is_null() {
+                unsafe { i2c_del_master_bus(i2c_bus) };
+            }
+
+            return Err(err);
+        }
+
+        // From here on, dropping `this` releases the control interface and the I2C bus
+        let this = Self {
+            i2c_bus,
+            _p: PhantomData,
+        };
+
+        esp!(unsafe { ksz8863_hw_reset(rst.map(|rst| rst.pin() as _).unwrap_or(-1)) })?;
+
+        Ok(this)
+    }
+}
+
+#[cfg(esp_idf_comp_espressif__ksz8863_enabled)]
+impl Drop for Ksz8863<'_> {
+    fn drop(&mut self) {
+        esp!(unsafe { ksz8863_ctrl_intf_deinit() }).unwrap();
+
+        if !self.i2c_bus.is_null() {
+            esp!(unsafe { i2c_del_master_bus(self.i2c_bus) }).unwrap();
+        }
+    }
+}
+
+#[cfg(esp_idf_comp_espressif__ksz8863_enabled)]
+unsafe impl Send for Ksz8863<'_> {}
+
+// Not declared in the headers of the component
+#[cfg(esp_idf_comp_espressif__ksz8863_enabled)]
+extern "C" {
+    fn ksz8863_ctrl_intf_deinit() -> esp_err_t;
+}
+
+#[cfg(all(esp32, esp_idf_comp_espressif__ksz8863_enabled))]
+impl<'d> EthDriver<'d, Ksz8863Eth> {
+    /// Port P3 of `switch`, which carries the traffic of the ESP32.
+    ///
+    /// Settings of P3 which depend on the board, e.g. `ksz8863_p3_rmii_internal_clk`,
+    /// take the raw handle of this driver.
+    #[allow(clippy::too_many_arguments)]
+    pub fn new_ksz8863(
+        _switch: &'d Ksz8863<'d>,
+        _mac: crate::hal::mac::MAC<'d>,
+        _rmii_rdx0: gpio::Gpio25<'d>,
+        _rmii_rdx1: gpio::Gpio26<'d>,
+        _rmii_crs_dv: gpio::Gpio27<'d>,
+        _rmii_txd1: gpio::Gpio22<'d>,
+        _rmii_tx_en: gpio::Gpio21<'d>,
+        _rmii_txd0: gpio::Gpio19<'d>,
+        rmii_ref_clk_config: RmiiClockConfig<'d>,
+        config: &EthConfiguration,
+        sysloop: EspSystemEventLoop,
+    ) -> Result<Self, EspError> {
+        Self::init_ksz8863(
+            Self::rmii_mac(config, -1, -1, &rmii_ref_clk_config),
+            // The PHY of P3
+            -1,
+            Ksz8863Eth {},
+            sysloop,
+        )
+    }
+}
+
+#[cfg(all(not(esp32), esp_idf_comp_espressif__ksz8863_enabled))]
+impl<'d> EthDriver<'d, Ksz8863Eth> {
+    /// Port P3 of `switch`, which carries the traffic of the ESP32. The data pins can
+    /// be any the EMAC can be routed to; ESP-IDF rejects the others.
+    ///
+    /// Settings of P3 which depend on the board, e.g. `ksz8863_p3_rmii_internal_clk`,
+    /// take the raw handle of this driver.
+    #[allow(clippy::too_many_arguments)]
+    pub fn new_ksz8863(
+        _switch: &'d Ksz8863<'d>,
+        _mac: crate::hal::mac::MAC<'d>,
+        rmii_rdx0: impl gpio::InputPin + 'd,
+        rmii_rdx1: impl gpio::InputPin + 'd,
+        rmii_crs_dv: impl gpio::InputPin + 'd,
+        rmii_txd1: impl gpio::OutputPin + 'd,
+        rmii_tx_en: impl gpio::OutputPin + 'd,
+        rmii_txd0: impl gpio::OutputPin + 'd,
+        rmii_ref_clk_config: RmiiClockConfig<'d>,
+        config: &EthConfiguration,
+        sysloop: EspSystemEventLoop,
+    ) -> Result<Self, EspError> {
+        let data_pins = Self::rmii_data_pins(
+            &rmii_rdx0,
+            &rmii_rdx1,
+            &rmii_crs_dv,
+            &rmii_txd1,
+            &rmii_tx_en,
+            &rmii_txd0,
+        );
+
+        Self::init_ksz8863(
+            Self::rmii_mac(config, -1, -1, &rmii_ref_clk_config, data_pins),
+            // The PHY of P3
+            -1,
+            Ksz8863Eth {},
+            sysloop,
+        )
+    }
+}
+
+#[cfg(esp_idf_comp_espressif__ksz8863_enabled)]
+impl<'d> EthDriver<'d, Ksz8863PortEth> {
+    /// Port P1 or P2 of `switch`, for its link state and its configuration with the
+    /// `KSZ8863_ETH_CMD_*` ioctls. The traffic of the ESP32 goes through P3, so this
+    /// driver neither sends nor receives frames.
+    ///
+    /// Dropping the driver powers down the PHY of the port.
+    pub fn new_ksz8863_port(
+        _switch: &'d Ksz8863<'d>,
+        port: Ksz8863Port,
+        config: &EthConfiguration,
+        sysloop: EspSystemEventLoop,
+    ) -> Result<Self, EspError> {
+        let port_num = match port {
+            Ksz8863Port::P1 => KSZ8863_PORT_1,
+            Ksz8863Port::P2 => KSZ8863_PORT_2,
+        } as i32;
+
+        let pmac_cfg = ksz8863_eth_mac_config_t {
+            port_num,
+            pmac_mode: pmac_ksz8863_mode_t_KSZ8863_SWITCH_MODE,
+        };
+
+        Self::init_ksz8863(
+            unsafe { esp_eth_mac_new_ksz8863(&pmac_cfg, &Self::eth_mac_config(config, 0, 0)) },
+            // The PHYs of P1 and P2 have the numbers of their ports as addresses
+            port_num,
+            Ksz8863PortEth {},
+            sysloop,
+        )
+    }
+}
+
+#[cfg(esp_idf_comp_espressif__ksz8863_enabled)]
+impl<'d, T> EthDriver<'d, T> {
+    fn init_ksz8863(
+        mac: *mut esp_eth_mac_t,
+        phy_addr: i32,
+        flavor: T,
+        sysloop: EspSystemEventLoop,
+    ) -> Result<Self, EspError> {
+        // No reset pin: `Ksz8863` resets the switch
+        let phy_cfg = eth_phy_config_t {
+            phy_addr,
+            ..Self::eth_phy_default_config(None, None)
+        };
+
+        let cfg = esp_eth_config_t {
+            read_phy_reg: Some(ksz8863_phy_reg_read),
+            write_phy_reg: Some(ksz8863_phy_reg_write),
+            ..Self::eth_default_config(mac, unsafe { esp_eth_phy_new_ksz8863(&phy_cfg) })
+        };
+
+        Self::init_with_config(cfg, None, flavor, sysloop)
+    }
 }
 
 #[cfg(esp_idf_eth_use_esp32_emac)]
-impl<'d> EthDriver<'d, RmiiEth> {
+impl<'d, T> EthDriver<'d, T> {
     fn rmii_phy(
         chipset: RmiiEthChipset,
         reset: Option<i32>,
@@ -703,6 +1203,12 @@ impl<'d> EthDriver<'d, RmiiEth> {
                 )
             ))]
             RmiiEthChipset::KSZ80XX => unsafe { esp_eth_phy_new_ksz80xx(&phy_cfg) },
+            #[cfg(esp_idf_comp_espressif__adin1200_enabled)]
+            RmiiEthChipset::ADIN1200 => unsafe { esp_eth_phy_new_adin1200(&phy_cfg) },
+            #[cfg(esp_idf_comp_espressif__lan867x_enabled)]
+            RmiiEthChipset::LAN867X => unsafe { esp_eth_phy_new_lan867x(&phy_cfg) },
+            #[cfg(esp_idf_comp_espressif__vsc8541_enabled)]
+            RmiiEthChipset::VSC8541 => unsafe { esp_eth_phy_new_vsc8541(&phy_cfg) },
         };
 
         Ok(phy)
@@ -741,6 +1247,25 @@ impl<'d> EthDriver<'d, RmiiEth> {
         };
 
         mac
+    }
+
+    #[cfg(not(esp32))]
+    fn rmii_data_pins(
+        rxd0: &impl gpio::Pin,
+        rxd1: &impl gpio::Pin,
+        crs_dv: &impl gpio::Pin,
+        txd1: &impl gpio::Pin,
+        tx_en: &impl gpio::Pin,
+        txd0: &impl gpio::Pin,
+    ) -> eth_mac_rmii_gpio_config_t {
+        eth_mac_rmii_gpio_config_t {
+            tx_en_num: tx_en.pin() as _,
+            txd0_num: txd0.pin() as _,
+            txd1_num: txd1.pin() as _,
+            crs_dv_num: crs_dv.pin() as _,
+            rxd0_num: rxd0.pin() as _,
+            rxd1_num: rxd1.pin() as _,
+        }
     }
 
     #[cfg(any(
@@ -832,7 +1357,11 @@ impl<'d> EthDriver<'d, OpenEth> {
     esp_idf_eth_spi_ethernet_w5500,
     esp_idf_comp_espressif__w5500_enabled,
     esp_idf_eth_spi_ethernet_ksz8851snl,
-    esp_idf_comp_espressif__ksz8851snl_enabled
+    esp_idf_comp_espressif__ksz8851snl_enabled,
+    esp_idf_comp_espressif__w6100_enabled,
+    esp_idf_comp_espressif__ch390_enabled,
+    esp_idf_comp_espressif__enc28j60_enabled,
+    esp_idf_comp_espressif__lan865x_enabled
 ))]
 impl<'d, T> EthDriver<'d, SpiEth<T>>
 where
@@ -1047,7 +1576,31 @@ where
                     int_gpio_num,
                 };
 
-                #[cfg(not(esp_idf_version_major = "4"))]
+                // Version 2.x of the `espressif/w5500` component nests the common
+                // fields in `base`. Of the W5500 versions, only 2.x pulls in `wiznet_common`.
+                #[cfg(all(
+                    esp_idf_comp_espressif__w5500_enabled,
+                    esp_idf_comp_espressif__wiznet_common_enabled
+                ))]
+                #[allow(clippy::needless_update)]
+                let w5500_cfg = eth_w5500_config_t {
+                    base: eth_wiznet_config_t {
+                        int_gpio_num,
+                        poll_period_ms,
+                        spi_host_id: host,
+                        spi_devcfg: &spi_devcfg as *const _ as *mut _,
+                        custom_spi_driver: eth_spi_custom_driver_config_t::default(),
+                    },
+                    ..Default::default()
+                };
+
+                #[cfg(all(
+                    not(esp_idf_version_major = "4"),
+                    not(all(
+                        esp_idf_comp_espressif__w5500_enabled,
+                        esp_idf_comp_espressif__wiznet_common_enabled
+                    ))
+                ))]
                 #[allow(clippy::needless_update)]
                 let w5500_cfg = eth_w5500_config_t {
                     spi_host_id: host,
@@ -1145,6 +1698,94 @@ where
 
                 (mac, phy, spi_handle)
             }
+            #[cfg(esp_idf_comp_espressif__w6100_enabled)]
+            SpiEthChipset::W6100 => {
+                let spi_devcfg = Self::get_spi_conf(cs, 16, 8, baudrate);
+
+                #[allow(clippy::needless_update)]
+                let w6100_cfg = eth_w6100_config_t {
+                    base: eth_wiznet_config_t {
+                        int_gpio_num,
+                        poll_period_ms,
+                        spi_host_id: host,
+                        spi_devcfg: &spi_devcfg as *const _ as *mut _,
+                        custom_spi_driver: eth_spi_custom_driver_config_t::default(),
+                    },
+                    ..Default::default()
+                };
+
+                let mac = unsafe { esp_eth_mac_new_w6100(&w6100_cfg, &mac_cfg) };
+                let phy = unsafe { esp_eth_phy_new_w6100(&phy_cfg) };
+
+                (mac, phy, None)
+            }
+            #[cfg(esp_idf_comp_espressif__ch390_enabled)]
+            SpiEthChipset::CH390 => {
+                let spi_devcfg = Self::get_spi_conf(cs, 1, 7, baudrate);
+
+                let ch390_cfg = eth_ch390_config_t {
+                    int_gpio_num,
+                    poll_period_ms,
+                    spi_host_id: host,
+                    spi_devcfg: &spi_devcfg as *const _ as *mut _,
+                    custom_spi_driver: eth_spi_custom_driver_config_t::default(),
+                };
+
+                let mac = unsafe { esp_eth_mac_new_ch390(&ch390_cfg, &mac_cfg) };
+                let phy = unsafe { esp_eth_phy_new_ch390(&phy_cfg) };
+
+                (mac, phy, None)
+            }
+            #[cfg(esp_idf_comp_espressif__enc28j60_enabled)]
+            SpiEthChipset::ENC28J60 => {
+                if int_gpio_num < 0 {
+                    return Err(EspError::from_infallible::<ESP_ERR_NOT_SUPPORTED>());
+                }
+
+                let mut spi_devcfg = Self::get_spi_conf(cs, 3, 5, baudrate);
+                // CS must stay asserted for at least 210 ns after a transaction
+                spi_devcfg.cs_ena_posttrans =
+                    (u64::from(baudrate.0) * 210).div_ceil(1_000_000_000) as _;
+
+                let enc28j60_cfg = eth_enc28j60_config_t {
+                    spi_host_id: host,
+                    spi_devcfg: &spi_devcfg as *const _ as *mut _,
+                    int_gpio_num,
+                };
+
+                // The chip has no auto-negotiation
+                let phy_cfg = eth_phy_config_t {
+                    autonego_timeout_ms: 0,
+                    ..phy_cfg
+                };
+
+                let mac = unsafe { esp_eth_mac_new_enc28j60(&enc28j60_cfg, &mac_cfg) };
+                let phy = unsafe { esp_eth_phy_new_enc28j60(&phy_cfg) };
+
+                (mac, phy, None)
+            }
+            #[cfg(esp_idf_comp_espressif__lan865x_enabled)]
+            SpiEthChipset::LAN865X => {
+                // The driver rejects a command or an address phase
+                let spi_devcfg = Self::get_spi_conf(cs, 0, 0, baudrate);
+
+                #[allow(clippy::needless_update)]
+                let lan865x_cfg = eth_lan865x_config_t {
+                    spi_host_id: host,
+                    spi_devcfg: &spi_devcfg as *const _ as *mut _,
+                    int_gpio_num,
+                    #[cfg(esp_idf_version_at_least_5_2_1)]
+                    poll_period_ms,
+                    custom_spi_driver: eth_spi_custom_driver_config_t::default(),
+                    ..Default::default()
+                };
+
+                let mac = unsafe { esp_eth_mac_new_lan865x(&lan865x_cfg, &mac_cfg) };
+                // `esp_eth_phy_new_lan865x` is a C macro for this function
+                let phy = unsafe { esp_eth_phy_new_lan86xx(&phy_cfg) };
+
+                (mac, phy, None)
+            }
         };
 
         Ok((mac, phy, spi_handle))
@@ -1188,7 +1829,21 @@ impl<'d, T> EthDriver<'d, T> {
         flavor: T,
         sysloop: EspSystemEventLoop,
     ) -> Result<Self, EspError> {
-        let cfg = Self::eth_default_config(mac, phy);
+        Self::init_with_config(
+            Self::eth_default_config(mac, phy),
+            mac_addr,
+            flavor,
+            sysloop,
+        )
+    }
+
+    fn init_with_config(
+        cfg: esp_eth_config_t,
+        mac_addr: Option<&[u8; 6]>,
+        flavor: T,
+        sysloop: EspSystemEventLoop,
+    ) -> Result<Self, EspError> {
+        let (mac, phy) = (cfg.mac, cfg.phy);
 
         // The MAC and the PHY are owned by the driver, hence they are deleted on failure as well
         let mut handle: esp_eth_handle_t = ptr::null_mut();

@@ -1,18 +1,35 @@
-# Ethernet PHY drivers, moved out of the ESP-IDF main tree in v6.0.
-# Only supported on esp32 and esp32p4.
-# This fragment is appended to Cargo.toml by CI when testing with remote components.
+# Ethernet PHY drivers from esp-eth-drivers; the first five were in the ESP-IDF main tree before v6.0.
+# Only supported on esp32 and esp32p4. espressif/vsc8541 needs ESP-IDF v6.1.
+# espressif/yt8531 is left out: it is RGMII only, and of the chips only the esp32s31 has RGMII.
+# CI passes this fragment to esp-idf-sys in `ESP_IDF_SYS_EXTRA_COMPONENTS_FILE`, which expects
+# plain `[[extra_components]]` entries, without the `package.metadata.esp-idf-sys` wrapper.
 
-[[package.metadata.esp-idf-sys.extra_components]]
+[[extra_components]]
 remote_component = { name = "espressif/ip101", version = "1.*" }
 
-[[package.metadata.esp-idf-sys.extra_components]]
+[[extra_components]]
 remote_component = { name = "espressif/lan87xx", version = "1.*" }
 
-[[package.metadata.esp-idf-sys.extra_components]]
+[[extra_components]]
 remote_component = { name = "espressif/dp83848", version = "1.*" }
 
-[[package.metadata.esp-idf-sys.extra_components]]
+[[extra_components]]
 remote_component = { name = "espressif/rtl8201", version = "1.*" }
 
-[[package.metadata.esp-idf-sys.extra_components]]
+[[extra_components]]
 remote_component = { name = "espressif/ksz80xx", version = "1.*" }
+
+[[extra_components]]
+remote_component = { name = "espressif/adin1200", version = "0.10.*" }
+
+[[extra_components]]
+remote_component = { name = "espressif/lan867x", version = "2.*" }
+
+[[extra_components]]
+remote_component = { name = "espressif/vsc8541", version = "0.3.*" }
+
+[[extra_components]]
+remote_component = { name = "espressif/eth_dummy_phy", version = "0.7.*" }
+
+[[extra_components]]
+remote_component = { name = "espressif/ksz8863", version = "0.2.*" }

@@ -1,5 +1,6 @@
 # MQTT component, moved out of the ESP-IDF main tree in v6.0.
-# This fragment is appended to Cargo.toml by CI when testing with remote components.
+# CI passes this fragment to esp-idf-sys in `ESP_IDF_SYS_EXTRA_COMPONENTS_FILE`, which expects
+# plain `[[extra_components]]` entries, without the `package.metadata.esp-idf-sys` wrapper.
 
-[[package.metadata.esp-idf-sys.extra_components]]
+[[extra_components]]
 remote_component = { name = "espressif/mqtt", version = "1.*" }

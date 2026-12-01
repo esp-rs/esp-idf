@@ -884,7 +884,7 @@ struct AsyncWork {
     broker_uri: alloc::vec::Vec<u8>,
 }
 
-pub struct EspAsyncMqttClient(Unblocker<AsyncWork>);
+pub struct EspAsyncMqttClient(Unblocker<AsyncWork>, esp_mqtt_client_handle_t);
 
 impl EspAsyncMqttClient {
     /// Create a new MQTT client with a given URL and configuration.
@@ -937,6 +937,8 @@ impl EspAsyncMqttClient {
         client: EspMqttClient<'static>,
         caps: Option<(usize, usize, usize)>,
     ) -> Result<Self, EspError> {
+        let handle = client.handle();
+
         let unblocker = Unblocker::new(
             CStr::from_bytes_until_nul(b"MQTT Sending task\0").unwrap(),
             4096,
@@ -945,7 +947,7 @@ impl EspAsyncMqttClient {
             move |channel| Self::work(channel, client, caps),
         )?;
 
-        Ok(Self(unblocker))
+        Ok(Self(unblocker, handle))
     }
 
     pub async fn subscribe(&mut self, topic: &str, qos: QoS) -> Result<MessageId, EspError> {
@@ -1067,6 +1069,18 @@ impl EspAsyncMqttClient {
         }
     }
 }
+
+impl RawHandle for EspAsyncMqttClient {
+    type Handle = esp_mqtt_client_handle_t;
+
+    fn handle(&self) -> Self::Handle {
+        self.1
+    }
+}
+
+// The handle is only read here, and the ESP-MQTT client API is thread-safe.
+unsafe impl Send for EspAsyncMqttClient {}
+unsafe impl Sync for EspAsyncMqttClient {}
 
 impl ErrorType for EspAsyncMqttClient {
     type Error = EspError;
@@ -1216,6 +1230,39 @@ pub struct EspMqttEvent<'a>(&'a esp_mqtt_event_t);
 impl<'a> EspMqttEvent<'a> {
     const fn new(event: &'a esp_mqtt_event_t) -> Self {
         Self(event)
+    }
+
+    /// The raw ESP-MQTT event.
+    ///
+    /// The memory that its pointers point to is valid only while the event is handled.
+    pub fn raw(&self) -> &esp_mqtt_event_t {
+        self.0
+    }
+
+    /// The broker's answer to each topic filter of a subscribe request, in request order.
+    ///
+    /// `Ok` holds the granted QoS. `Err` holds any other return code: 0x80 (failure)
+    /// in MQTT 3.1.1, or a reason code of 0x80 or more in MQTT 5.
+    ///
+    /// Returns `None` if the event is not [`EventPayload::Subscribed`].
+    pub fn subscribe_results(&self) -> Option<impl Iterator<Item = Result<QoS, u8>> + '_> {
+        if self.0.event_id != esp_mqtt_event_id_t_MQTT_EVENT_SUBSCRIBED {
+            return None;
+        }
+
+        // ESP-MQTT points `data` to the return codes of the SUBACK
+        let codes = if self.0.data.is_null() || self.0.data_len <= 0 {
+            &[]
+        } else {
+            unsafe { slice::from_raw_parts(self.0.data as *const u8, self.0.data_len as _) }
+        };
+
+        Some(codes.iter().map(|code| match code {
+            0 => Ok(QoS::AtMostOnce),
+            1 => Ok(QoS::AtLeastOnce),
+            2 => Ok(QoS::ExactlyOnce),
+            other => Err(*other),
+        }))
     }
 
     #[allow(non_upper_case_globals, non_snake_case)]

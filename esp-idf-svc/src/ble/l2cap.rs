@@ -14,6 +14,7 @@
 
 use core::ffi::{c_int, c_void};
 
+use crate::handle::RawHandle;
 use crate::sys::*;
 
 use super::mbuf::Mbuf;
@@ -49,6 +50,14 @@ pub struct L2capChan(*mut ble_l2cap_chan);
 // The pointer is an opaque NimBLE handle; all access goes through NimBLE's internally-locked API.
 unsafe impl Send for L2capChan {}
 unsafe impl Sync for L2capChan {}
+
+impl RawHandle for L2capChan {
+    type Handle = *mut ble_l2cap_chan;
+
+    fn handle(&self) -> Self::Handle {
+        self.0
+    }
+}
 
 /// The result of a non-erroring [`l2cap_send`](BleDriver::l2cap_send).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

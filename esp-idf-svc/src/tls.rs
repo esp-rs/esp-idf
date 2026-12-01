@@ -347,6 +347,7 @@ mod esptls {
     use super::X509;
 
     use crate::{
+        handle::RawHandle,
         io::EspIOError,
         private::cstr::{cstr_from_str_truncating, CStr},
         sys::{
@@ -850,6 +851,17 @@ mod esptls {
     ))]
     unsafe impl<S> Send for EspTls<S> where S: Send + Socket {}
 
+    impl<S> RawHandle for EspTls<S>
+    where
+        S: Socket,
+    {
+        type Handle = *mut sys::esp_tls;
+
+        fn handle(&self) -> Self::Handle {
+            self.raw
+        }
+    }
+
     impl EspTls<InternalSocket> {
         /// Create a new `EspTls` instance using internally-managed socket.
         ///
@@ -1237,6 +1249,21 @@ mod esptls {
     pub struct EspAsyncTls<S>(crate::private::mutex::Mutex<EspTls<S>>)
     where
         S: PollableSocket;
+
+    #[cfg(all(
+        not(esp_idf_version_major = "4"),
+        any(not(esp_idf_version_major = "5"), not(esp_idf_version_minor = "0"))
+    ))]
+    impl<S> RawHandle for EspAsyncTls<S>
+    where
+        S: PollableSocket,
+    {
+        type Handle = *mut sys::esp_tls;
+
+        fn handle(&self) -> Self::Handle {
+            self.0.lock().raw
+        }
+    }
 
     #[cfg(all(
         not(esp_idf_version_major = "4"),

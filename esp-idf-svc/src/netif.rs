@@ -917,6 +917,16 @@ impl EspNetifBridge {
 }
 
 #[cfg(all(esp_idf_esp_netif_tcpip_lwip, esp_idf_esp_netif_bridge_en))]
+impl RawHandle for EspNetifBridge {
+    /// The bridge glue; the bridge netif is [`EspNetifBridge::netif`]
+    type Handle = esp_netif_br_glue_handle_t;
+
+    fn handle(&self) -> Self::Handle {
+        self.glue
+    }
+}
+
+#[cfg(all(esp_idf_esp_netif_tcpip_lwip, esp_idf_esp_netif_bridge_en))]
 impl Drop for EspNetifBridge {
     fn drop(&mut self) {
         // Stops the bridge netif, so it has to happen before the netif is destroyed

@@ -1,12 +1,25 @@
-# Ethernet SPI drivers, moved out of the ESP-IDF main tree in v6.0.
+# Ethernet SPI drivers from esp-eth-drivers; the first three were in the ESP-IDF main tree before v6.0.
 # Supported on all targets.
-# This fragment is appended to Cargo.toml by CI when testing with remote components.
+# CI passes this fragment to esp-idf-sys in `ESP_IDF_SYS_EXTRA_COMPONENTS_FILE`, which expects
+# plain `[[extra_components]]` entries, without the `package.metadata.esp-idf-sys` wrapper.
 
-[[package.metadata.esp-idf-sys.extra_components]]
+[[extra_components]]
 remote_component = { name = "espressif/dm9051", version = "1.*" }
 
-[[package.metadata.esp-idf-sys.extra_components]]
-remote_component = { name = "espressif/w5500", version = "1.*" }
+[[extra_components]]
+remote_component = { name = "espressif/w5500", version = "2.*" }
 
-[[package.metadata.esp-idf-sys.extra_components]]
+[[extra_components]]
 remote_component = { name = "espressif/ksz8851snl", version = "1.*" }
+
+[[extra_components]]
+remote_component = { name = "espressif/w6100", version = "1.*" }
+
+[[extra_components]]
+remote_component = { name = "espressif/ch390", version = "0.4.*" }
+
+[[extra_components]]
+remote_component = { name = "espressif/enc28j60", version = "1.*" }
+
+[[extra_components]]
+remote_component = { name = "espressif/lan865x", version = "0.2.*" }

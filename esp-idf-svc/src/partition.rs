@@ -172,6 +172,15 @@ impl EspMemMappedPartition<'_> {
 }
 
 #[cfg(not(esp_idf_version_major = "4"))]
+impl RawHandle for EspMemMappedPartition<'_> {
+    type Handle = esp_partition_mmap_handle_t;
+
+    fn handle(&self) -> Self::Handle {
+        self.handle
+    }
+}
+
+#[cfg(not(esp_idf_version_major = "4"))]
 impl Drop for EspMemMappedPartition<'_> {
     fn drop(&mut self) {
         unsafe {

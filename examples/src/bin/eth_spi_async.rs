@@ -11,8 +11,11 @@
 //! Add the relevant component to your `Cargo.toml` depending on your chip:
 //! ```toml
 //! [[package.metadata.esp-idf-sys.extra_components]]
-//! remote_component = { name = "espressif/w5500", version = "1.*" }   # or dm9051, ksz8851snl
+//! remote_component = { name = "espressif/w5500", version = "2.*" }   # 1.* works as well
 //! ```
+//! For the other chips: `espressif/dm9051`, `espressif/ksz8851snl`, `espressif/w6100` or
+//! `espressif/enc28j60` (version `1.*`), `espressif/ch390` (`0.4.*`), `espressif/lan865x` (`0.2.*`).
+//! The W6100, CH390, ENC28J60 and LAN865X exist only as such components, on ESP-IDF v5.x too.
 
 #![allow(unknown_lints)]
 #![allow(unexpected_cfgs)]
@@ -95,7 +98,7 @@ pub mod example {
             pins.gpio27,
             Some(pins.gpio14),
             Some(pins.gpio25),
-            // Replace with DM9051 or KSZ8851SNL if you have some of these variants
+            // Replace with your chip, e.g. DM9051, KSZ8851SNL, W6100, CH390, ENC28J60 or LAN865X
             eth::SpiEthChipset::W5500,
             20_u32.MHz().into(),
             Some(&[0x02, 0x00, 0x00, 0x12, 0x34, 0x56]),

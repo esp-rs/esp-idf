@@ -68,6 +68,10 @@ pub mod espnow;
         esp_idf_comp_espressif__dm9051_enabled,
         esp_idf_comp_espressif__w5500_enabled,
         esp_idf_comp_espressif__ksz8851snl_enabled,
+        esp_idf_comp_espressif__w6100_enabled,
+        esp_idf_comp_espressif__ch390_enabled,
+        esp_idf_comp_espressif__enc28j60_enabled,
+        esp_idf_comp_espressif__lan865x_enabled,
     ),
     esp_idf_eth_use_openeth,
 ))]

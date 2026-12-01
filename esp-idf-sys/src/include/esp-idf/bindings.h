@@ -222,6 +222,30 @@
 #include "esp_eth_phy_rtl8201.h"
 #endif
 
+#ifdef ESP_IDF_COMP_ESPRESSIF__ADIN1200_ENABLED
+#include "esp_eth_phy_adin1200.h"
+#endif
+
+#ifdef ESP_IDF_COMP_ESPRESSIF__LAN867X_ENABLED
+#include "esp_eth_phy_lan867x.h"
+#endif
+
+#ifdef ESP_IDF_COMP_ESPRESSIF__VSC8541_ENABLED
+#include "esp_eth_phy_vsc8541.h"
+#endif
+
+#ifdef ESP_IDF_COMP_ESPRESSIF__YT8531_ENABLED
+#include "esp_eth_phy_yt8531.h"
+#endif
+
+#ifdef ESP_IDF_COMP_ESPRESSIF__ETH_DUMMY_PHY_ENABLED
+#include "esp_eth_phy_dummy.h"
+#endif
+
+#ifdef ESP_IDF_COMP_ESPRESSIF__KSZ8863_ENABLED
+#include "esp_eth_ksz8863.h"
+#endif
+
 // External Ethernet SPI drivers (managed components)
 #ifdef ESP_IDF_COMP_ESPRESSIF__DM9051_ENABLED
 #include "esp_eth_mac_dm9051.h"
@@ -236,6 +260,25 @@
 #ifdef ESP_IDF_COMP_ESPRESSIF__KSZ8851SNL_ENABLED
 #include "esp_eth_mac_ksz8851snl.h"
 #include "esp_eth_phy_ksz8851snl.h"
+#endif
+
+#ifdef ESP_IDF_COMP_ESPRESSIF__W6100_ENABLED
+#include "esp_eth_mac_w6100.h"
+#include "esp_eth_phy_w6100.h"
+#endif
+
+#ifdef ESP_IDF_COMP_ESPRESSIF__CH390_ENABLED
+#include "esp_eth_mac_ch390.h"
+#include "esp_eth_phy_ch390.h"
+#endif
+
+#ifdef ESP_IDF_COMP_ESPRESSIF__ENC28J60_ENABLED
+#include "esp_eth_enc28j60.h"
+#endif
+
+#ifdef ESP_IDF_COMP_ESPRESSIF__LAN865X_ENABLED
+#include "esp_eth_mac_lan865x.h"
+#include "esp_eth_phy_lan865x.h"
 #endif
 
 // OpenThread support

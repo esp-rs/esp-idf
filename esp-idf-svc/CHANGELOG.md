@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- MQTT: `EspMqttEvent::subscribe_results`, the broker's SUBACK answer for each topic filter (granted QoS or failure code), and `EspMqttEvent::raw` (#648)
+- `RawHandle` for `EspAsyncMqttClient`, `EspAsyncTimer`, `EspOtaUpdate`, `EspOtaUpdateFinished`, `EspMemMappedPartition`, `EspNetifBridge`, `EspTls`, `EspAsyncTls`, `EspKeyValueStorage`, `EspHttpWsDetachedSender` and `L2capChan`, to call ESP-IDF APIs that are not wrapped yet
+- Eth: support for version 2.x of the `espressif/w5500` component; 1.x keeps working (#649)
+- Eth: the W6100, CH390, ENC28J60 and LAN865X SPI chips and the ADIN1200, LAN867X and VSC8541 RMII PHYs, from their esp-eth-drivers components
+- Eth: `EthDriver::new_rmii_without_phy`, for EMAC-to-EMAC links with the `espressif/eth_dummy_phy` component
+- Eth: RGMII on the esp32s31 (`EthDriver::new_rgmii`), with the generic, VSC8541 and YT8531 PHYs
+- Eth: the KSZ8863 switch (`Ksz8863`, `EthDriver::new_ksz8863` and `new_ksz8863_port`), without its port mode and tail tagging
+
 ## [0.54.2] - 2026-11-26
 
 ### Added

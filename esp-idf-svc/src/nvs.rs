@@ -1023,6 +1023,14 @@ impl<T: NvsPartitionId> EspKeyValueStorage<T> {
     }
 }
 
+impl<T: NvsPartitionId> RawHandle for EspKeyValueStorage<T> {
+    type Handle = nvs_handle_t;
+
+    fn handle(&self) -> Self::Handle {
+        self.0 .1
+    }
+}
+
 impl<T: NvsPartitionId> StorageBase for EspKeyValueStorage<T> {
     type Error = EspError;
 
