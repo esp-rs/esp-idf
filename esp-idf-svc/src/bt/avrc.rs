@@ -268,6 +268,7 @@ pub mod controller {
     use ::log::info;
 
     use crate::bt::{BdAddr, BtClassicEnabled, BtDriver, BtSingleton};
+    use crate::private::cstr::utf8_prefix;
 
     use super::*;
 
@@ -333,7 +334,7 @@ pub mod controller {
                     },
                     esp_avrc_ct_cb_event_t_ESP_AVRC_CT_METADATA_RSP_EVT => Self::Metadata {
                         id: (param.meta_rsp.attr_id.ilog2() as u8).try_into().unwrap(),
-                        text: core::str::from_utf8_unchecked(core::slice::from_raw_parts(
+                        text: utf8_prefix(core::slice::from_raw_parts(
                             param.meta_rsp.attr_text,
                             param.meta_rsp.attr_length as _,
                         )),

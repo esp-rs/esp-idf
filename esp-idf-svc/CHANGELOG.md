@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - NVS: `EspNvs::get_str` returns `ESP_ERR_INVALID_RESPONSE` for a stored value that is not valid UTF-8, instead of a `&str` that is not valid UTF-8. `EspNvsKeys::next_key` skips, with a warning, an entry whose key name is not valid UTF-8 or whose data type is unknown, instead of panicking
+- Bluetooth: the names and texts that a remote device sends are checked for UTF-8. `Eir::short_local_name`, `Eir::local_name` and `Eir::url` return `None` for bytes that are not valid UTF-8. `DeviceProp::BdName`, the `device_name` of `GapEvent::AuthenticationCompleted`, the `name` of `GapEvent::RemoteName`, the `text` of `AvrccEvent::Metadata` and `EirData::url` hold the valid UTF-8 prefix. Before, all of them could be a `&str` that is not valid UTF-8
 
 ## [0.54.2] - 2026-11-26
 

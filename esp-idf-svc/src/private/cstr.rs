@@ -69,6 +69,14 @@ pub fn from_cstr(buf: &[u8]) -> &str {
     from_cstr_fallible(buf).unwrap()
 }
 
+/// The longest prefix of `bytes` that is valid UTF-8.
+pub fn utf8_prefix(bytes: &[u8]) -> &str {
+    match core::str::from_utf8(bytes) {
+        Ok(s) => s,
+        Err(e) => unsafe { core::str::from_utf8_unchecked(&bytes[..e.valid_up_to()]) },
+    }
+}
+
 /// Convert buffer of characters to heapless string, allowing either
 /// the full buffer (without terminating 0) or just a part of it (terminated by 0)
 pub fn array_to_heapless_string_failible<const N: usize>(
