@@ -216,17 +216,22 @@ impl TryFrom<&ClientConfiguration> for Newtype<wifi_sta_config_t> {
     }
 }
 
-impl From<Newtype<wifi_sta_config_t>> for ClientConfiguration {
-    fn from(conf: Newtype<wifi_sta_config_t>) -> Self {
-        Self {
-            ssid: array_to_heapless_string(conf.0.ssid),
+impl TryFrom<Newtype<wifi_sta_config_t>> for ClientConfiguration {
+    type Error = EspError;
+
+    fn try_from(conf: Newtype<wifi_sta_config_t>) -> Result<Self, EspError> {
+        let invalid = |_| EspError::from_infallible::<ESP_ERR_INVALID_RESPONSE>();
+
+        Ok(Self {
+            ssid: array_to_heapless_string_failible(conf.0.ssid).map_err(invalid)?,
             bssid: if conf.0.bssid_set {
                 Some(conf.0.bssid)
             } else {
                 None
             },
-            auth_method: Option::<AuthMethod>::from(Newtype(conf.0.threshold.authmode)).unwrap(),
-            password: array_to_heapless_string(conf.0.password),
+            auth_method: Option::<AuthMethod>::from(Newtype(conf.0.threshold.authmode))
+                .ok_or_else(EspError::from_infallible::<ESP_ERR_INVALID_RESPONSE>)?,
+            password: array_to_heapless_string_failible(conf.0.password).map_err(invalid)?,
             channel: if conf.0.channel != 0 {
                 Some(conf.0.channel)
             } else {
@@ -257,7 +262,7 @@ impl From<Newtype<wifi_sta_config_t>> for ClientConfiguration {
                     required,
                 } => PmfConfiguration::Capable { required },
             },
-        }
+        })
     }
 }
 
@@ -284,26 +289,29 @@ impl TryFrom<&AccessPointConfiguration> for Newtype<wifi_ap_config_t> {
     }
 }
 
-impl From<Newtype<wifi_ap_config_t>> for AccessPointConfiguration {
-    fn from(conf: Newtype<wifi_ap_config_t>) -> Self {
-        Self {
-            ssid: if conf.0.ssid_len == 0 {
-                Default::default()
-            } else {
-                unsafe {
-                    core::str::from_utf8_unchecked(&conf.0.ssid[0..conf.0.ssid_len as usize])
-                        .try_into()
-                        .unwrap()
-                }
+impl TryFrom<Newtype<wifi_ap_config_t>> for AccessPointConfiguration {
+    type Error = EspError;
+
+    fn try_from(conf: Newtype<wifi_ap_config_t>) -> Result<Self, EspError> {
+        let invalid = || EspError::from_infallible::<ESP_ERR_INVALID_RESPONSE>();
+
+        Ok(Self {
+            ssid: {
+                let len = usize::from(conf.0.ssid_len).min(conf.0.ssid.len());
+                core::str::from_utf8(&conf.0.ssid[..len])
+                    .ok()
+                    .and_then(|ssid| ssid.try_into().ok())
+                    .ok_or_else(invalid)?
             },
             ssid_hidden: conf.0.ssid_hidden != 0,
             channel: conf.0.channel,
             secondary_channel: None,
-            auth_method: Option::<AuthMethod>::from(Newtype(conf.0.authmode)).unwrap(),
+            auth_method: Option::<AuthMethod>::from(Newtype(conf.0.authmode))
+                .ok_or_else(invalid)?,
             protocols: EnumSet::<Protocol>::empty(), // TODO
-            password: array_to_heapless_string(conf.0.password),
+            password: array_to_heapless_string_failible(conf.0.password).map_err(|_| invalid())?,
             max_connections: conf.0.max_connection as u16,
-        }
+        })
     }
 }
 
@@ -1140,10 +1148,16 @@ impl<'d> WifiDriver<'d> {
 
         let result = ap_infos_raw[..fetched_count]
             .iter()
-            .map::<Result<AccessPointInfo, Utf8Error>, _>(|ap_info_raw| {
-                Newtype(ap_info_raw).try_into()
+            .filter_map(|ap_info_raw| {
+                AccessPointInfo::try_from(Newtype(ap_info_raw))
+                    .map_err(|_| {
+                        ::log::warn!(
+                            "Skipping an access point whose SSID is not valid UTF-8 (BSSID {:02x?})",
+                            ap_info_raw.bssid
+                        )
+                    })
+                    .ok()
             })
-            .filter_map(|r| r.ok())
             .inspect(|ap_info| ::log::debug!("Found access point {ap_info:?}"))
             .collect();
 
@@ -1172,10 +1186,16 @@ impl<'d> WifiDriver<'d> {
 
         let result = ap_infos_raw[..fetched_count]
             .iter()
-            .map::<Result<AccessPointInfo, Utf8Error>, _>(|ap_info_raw| {
-                Newtype(ap_info_raw).try_into()
+            .filter_map(|ap_info_raw| {
+                AccessPointInfo::try_from(Newtype(ap_info_raw))
+                    .map_err(|_| {
+                        ::log::warn!(
+                            "Skipping an access point whose SSID is not valid UTF-8 (BSSID {:02x?})",
+                            ap_info_raw.bssid
+                        )
+                    })
+                    .ok()
             })
-            .filter_map(|r| r.ok())
             .inspect(|ap_info| ::log::debug!("Found access point {ap_info:?}"))
             .collect();
 
@@ -1299,7 +1319,9 @@ impl<'d> WifiDriver<'d> {
         let mut ap_info_raw: wifi_ap_record_t = wifi_ap_record_t::default();
         // If STA is not connected EspError(12303) is returned
         esp!(unsafe { esp_wifi_sta_get_ap_info(&mut ap_info_raw) })?;
-        let ap_info: AccessPointInfo = Newtype(&ap_info_raw).try_into().unwrap();
+        let ap_info: AccessPointInfo = Newtype(&ap_info_raw)
+            .try_into()
+            .map_err(|_: Utf8Error| EspError::from_infallible::<ESP_ERR_INVALID_RESPONSE>())?;
 
         ::log::debug!("AP Info: {ap_info:?}");
         Ok(ap_info)
@@ -1442,7 +1464,7 @@ impl<'d> WifiDriver<'d> {
         let mut wifi_config: wifi_config_t = Default::default();
         esp!(unsafe { esp_wifi_get_config(wifi_interface_t_WIFI_IF_STA, &mut wifi_config) })?;
 
-        let result: ClientConfiguration = unsafe { Newtype(wifi_config.sta).into() };
+        let result: ClientConfiguration = unsafe { Newtype(wifi_config.sta) }.try_into()?;
 
         ::log::debug!("Providing STA configuration: {:?}", result);
 
@@ -1451,9 +1473,14 @@ impl<'d> WifiDriver<'d> {
 
     fn set_sta_conf(&mut self, conf: &ClientConfiguration) -> Result<(), EspError> {
         ::log::debug!("Checking current STA configuration");
-        let current_config = self.get_sta_conf()?;
+        let same = match self.get_sta_conf() {
+            Ok(current) => current == *conf,
+            // A stored configuration that is not UTF-8 must not block writing a new one.
+            Err(e) if e.code() == ESP_ERR_INVALID_RESPONSE => false,
+            Err(e) => return Err(e),
+        };
 
-        if current_config != *conf {
+        if !same {
             ::log::debug!("Setting STA configuration: {conf:?}");
 
             let mut wifi_config = wifi_config_t {
@@ -1474,7 +1501,7 @@ impl<'d> WifiDriver<'d> {
         let mut wifi_config: wifi_config_t = Default::default();
         esp!(unsafe { esp_wifi_get_config(wifi_interface_t_WIFI_IF_AP, &mut wifi_config) })?;
 
-        let result: AccessPointConfiguration = unsafe { Newtype(wifi_config.ap).into() };
+        let result: AccessPointConfiguration = unsafe { Newtype(wifi_config.ap) }.try_into()?;
 
         ::log::debug!("Providing AP configuration: {:?}", result);
 
@@ -1483,9 +1510,14 @@ impl<'d> WifiDriver<'d> {
 
     fn set_ap_conf(&mut self, conf: &AccessPointConfiguration) -> Result<(), EspError> {
         ::log::debug!("Checking current AP configuration");
-        let current_config = self.get_ap_conf()?;
+        let same = match self.get_ap_conf() {
+            Ok(current) => current == *conf,
+            // A stored configuration that is not UTF-8 must not block writing a new one.
+            Err(e) if e.code() == ESP_ERR_INVALID_RESPONSE => false,
+            Err(e) => return Err(e),
+        };
 
-        if current_config != *conf {
+        if !same {
             ::log::debug!("Setting AP configuration: {conf:?}");
 
             let mut wifi_config = wifi_config_t {
