@@ -776,6 +776,8 @@ impl<'a> EspMqttClient<'a> {
 
     fn check(result: i32) -> Result<MessageId, EspError> {
         match EspError::from(result) {
+            // -2: the outbox is full (`mqtt_client.h`).
+            Some(_) if result == -2 => Err(EspError::from_infallible::<ESP_ERR_NO_MEM>()),
             Some(err) if result < 0 => Err(err),
             _ => Ok(result as _),
         }
