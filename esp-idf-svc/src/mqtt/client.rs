@@ -509,7 +509,7 @@ impl<'a> EspMqttClient<'a> {
                 if event.is_known() {
                     callback(event);
                 } else {
-                    ::log::warn!(
+                    ::log::debug!(
                         "EspMqttEvent: unknown event ID {}, ignoring",
                         event.0.event_id
                     );
