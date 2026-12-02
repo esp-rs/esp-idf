@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- Run the build script again when `package.metadata.esp-idf-sys` of the root crate or of a direct dependency changes, when a `component_dirs` folder or a file below it changes, or when a file that `ESP_IDF_SYS_EXTRA_COMPONENTS_FILE` names changes. Before, such a change had no effect until something else made the build script run. An edit of an unrelated part of such a `Cargo.toml` now also runs the build script once. A `component_dirs` folder that holds the build output (for example `.` with the default target dir) is not tracked, as its contents change on each build
+
 ## [0.39.0] - 2026-11-23
 
 ### Breaking

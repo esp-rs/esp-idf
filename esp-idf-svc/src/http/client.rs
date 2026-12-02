@@ -489,9 +489,21 @@ impl EspHttpConnection {
     }
 
     fn check(result: i32) -> Result<usize, EspError> {
-        match EspError::from(result) {
-            Some(err) if result < 0 => Err(err),
-            _ => Ok(result as _),
+        if result < 0 {
+            Err(Self::error(result.into()))
+        } else {
+            Ok(result as _)
+        }
+    }
+
+    /// -1 is `ESP_FAIL`, and `-ESP_ERR_HTTP_x` is `ESP_ERR_HTTP_x` (`esp_http_client.h`).
+    fn error(result: i64) -> EspError {
+        match result {
+            -1 => EspError::from_infallible::<ESP_FAIL>(),
+            r => i32::try_from(r.unsigned_abs())
+                .ok()
+                .and_then(EspError::from)
+                .unwrap_or(EspError::from_infallible::<ESP_FAIL>()),
         }
     }
 
@@ -541,7 +553,9 @@ impl EspHttpConnection {
 
             self.deregister_handler();
 
-            Self::check(result as _)?;
+            if result < 0 {
+                return Err(Self::error(result));
+            }
 
             trace!("Fetched headers: {:?}", self.headers);
 
