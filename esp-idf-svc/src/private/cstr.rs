@@ -86,10 +86,6 @@ pub fn array_to_heapless_string_failible<const N: usize>(
     heapless::String::from_utf8(heapless::Vec::from_slice(&arr[0..len]).unwrap())
 }
 
-pub fn array_to_heapless_string<const N: usize>(arr: [u8; N]) -> heapless::String<N> {
-    array_to_heapless_string_failible(arr).unwrap()
-}
-
 #[cfg(feature = "alloc")]
 pub struct RawCstrs(alloc::vec::Vec<CString>);
 

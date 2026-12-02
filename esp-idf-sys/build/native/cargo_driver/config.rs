@@ -89,6 +89,7 @@ impl NativeConfig {
             for file in val.split(',').map(str::trim).filter(|s| !s.is_empty()) {
                 // Path::join replaces the base if `file` is absolute.
                 let path = workspace.join(file);
+                embuild::cargo::track_file(&path);
                 let contents = std::fs::read_to_string(&path)
                     .with_context(|| format!("failed to read '{}'", path.display()))?;
                 let file_cfg: NativeConfig = toml::from_str(&contents)
@@ -151,6 +152,15 @@ impl NativeConfig {
                         comp_dir.display(),
                         comp.manifest_dir.display()
                     );
+                }
+
+                // Not a folder that holds `OUT_DIR`, whose mtime changes on every build.
+                let holds_out_dir = matches!(
+                    (comp_dir.canonicalize(), embuild::cargo::out_dir().canonicalize()),
+                    (Ok(dir), Ok(out)) if out.starts_with(&dir)
+                );
+                if !holds_out_dir {
+                    embuild::cargo::track_file(&comp_dir);
                 }
 
                 if comp_dir.join(CMAKELISTS_TXT).exists() {
@@ -351,6 +361,7 @@ impl NativeConfig {
             .flat_map(|id| metadata.packages.iter().find(|p| p.id == *id));
 
         for dep_package in dependencies {
+            embuild::cargo::track_file(&dep_package.manifest_path);
             let cfg = EspIdfSys::<NativeConfig>::deserialize(&dep_package.metadata)
                 .with_context(|| {
                     anyhow!(
