@@ -18,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Timer: dropping an `EspTimer` while its callback runs, from another thread or inside the callback, no longer frees the closure while the callback still runs. The closure of a `timer`, `timer_nowake` or `timer_async*` timer is then freed on the `esp_timer` task after the callback, so the drop never blocks, and its captures drop after `Drop` returns; before ESP-IDF v6.1 this is so for every drop of such a timer. On ESP-IDF v6.1 and later, the destructor of a `timer_nonstatic*` or ISR-dispatch timer waits for a running callback; before v6.1 its drop is unchanged
+- HTTP server: `EspHttpRawConnection::source_ipv4` returns the IPv4 address of an IPv4 client when the server socket is an IPv6 socket (the default with lwIP IPv6), instead of `0.0.0.0`. A client that has only an IPv6 address returns `ESP_ERR_NOT_SUPPORTED`
+- Wi-Fi: `get_configuration` returns `ESP_ERR_INVALID_RESPONSE` when the driver holds an SSID or a password that is not valid UTF-8, instead of panicking (station) or returning a `str` that is not valid UTF-8 (access point), and for a stored auth mode that `AuthMethod` has no variant for, such as `WIFI_AUTH_OWE`, instead of panicking. `set_configuration` replaces such a stored configuration. `scan` logs a warning with the BSSID of each access point that it leaves out because its SSID is not valid UTF-8, and `get_ap_info` returns `ESP_ERR_INVALID_RESPONSE` for such an SSID instead of panicking
+- HTTP client: `EspHttpConnection::read` returns `ESP_ERR_HTTP_EAGAIN` on a read timeout, instead of `EspError(-28679)`, which is not an ESP-IDF error code. `initiate_response` no longer fails for a `Content-Length` of 2^31 or more: the `int64_t` result of `esp_http_client_fetch_headers` was cut to 32 bits, so such a length became an error with the cut value
+- MQTT client: `publish`, `enqueue` and `subscribe` return `ESP_ERR_NO_MEM` when the outbox is full, instead of `EspError(-2)`, which is not an ESP-IDF error code. Code that tests `e.code() == -2` must test for `ESP_ERR_NO_MEM`
 
 ## [0.54.2] - 2026-11-26
 

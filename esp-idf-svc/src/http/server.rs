@@ -845,6 +845,8 @@ impl EspHttpRawConnection<'_> {
     /// Retrieves the source IPv4 of the request.
     ///
     /// The IPv4 is retrieved using the underlying session socket.
+    ///
+    /// An IPv4-mapped IPv6 peer gives its IPv4 address, and an IPv6-only peer gives `ESP_ERR_NOT_SUPPORTED`.
     #[cfg(esp_idf_lwip_ipv4)]
     pub fn source_ipv4(&self) -> Result<Ipv4Addr, EspError> {
         unsafe {
@@ -854,19 +856,31 @@ impl EspHttpRawConnection<'_> {
                 return Err(EspError::from_infallible::<ESP_FAIL>());
             }
 
-            let mut addr = sockaddr_in {
-                sin_len: core::mem::size_of::<sockaddr_in>() as _,
-                sin_family: AF_INET as _,
-                ..Default::default()
-            };
+            let mut addr = sockaddr_storage::default();
+            let mut len = core::mem::size_of::<sockaddr_storage>() as socklen_t;
 
             esp!(lwip_getpeername(
                 sockfd,
                 &mut addr as *mut _ as *mut _,
-                &mut core::mem::size_of::<sockaddr_in>() as *mut _ as *mut _,
+                &mut len
             ))?;
 
-            Ok(Ipv4Addr::from(u32::from_be(addr.sin_addr.s_addr)))
+            match addr.ss_family as u32 {
+                AF_INET => {
+                    let addr = &*(&addr as *const _ as *const sockaddr_in);
+
+                    Ok(Ipv4Addr::from(u32::from_be(addr.sin_addr.s_addr)))
+                }
+                #[cfg(esp_idf_lwip_ipv6)]
+                AF_INET6 => {
+                    let addr = &*(&addr as *const _ as *const sockaddr_in6);
+
+                    Ipv6Addr::from(addr.sin6_addr.un.u8_addr)
+                        .to_ipv4_mapped()
+                        .ok_or(EspError::from_infallible::<ESP_ERR_NOT_SUPPORTED>())
+                }
+                _ => Err(EspError::from_infallible::<ESP_ERR_NOT_SUPPORTED>()),
+            }
         }
     }
 
