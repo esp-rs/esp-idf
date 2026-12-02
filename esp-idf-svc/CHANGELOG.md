@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Eth: the KSZ8863 switch (`Ksz8863`, `EthDriver::new_ksz8863` and `new_ksz8863_port`), without its port mode and tail tagging
 
 ### Fixed
-- Timer (ESP-IDF v6.1 and later): dropping an `EspTimer` while its callback runs, from another thread or inside the callback, no longer frees the closure while the callback still runs. The closure of a `timer`, `timer_nowake` or `timer_async*` timer is then freed on the `esp_timer` task after the callback, so the drop never blocks, and its captures drop after `Drop` returns. The destructor of a `timer_nonstatic*` or ISR-dispatch timer waits for a running callback. Before ESP-IDF v6.1 the drop is unchanged
+- Timer: dropping an `EspTimer` while its callback runs, from another thread or inside the callback, no longer frees the closure while the callback still runs. The closure of a `timer`, `timer_nowake` or `timer_async*` timer is then freed on the `esp_timer` task after the callback, so the drop never blocks, and its captures drop after `Drop` returns; before ESP-IDF v6.1 this is so for every drop of such a timer. On ESP-IDF v6.1 and later, the destructor of a `timer_nonstatic*` or ISR-dispatch timer waits for a running callback; before v6.1 its drop is unchanged
 
 ## [0.54.2] - 2026-11-26
 
