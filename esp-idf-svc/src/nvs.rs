@@ -516,9 +516,9 @@ impl<T: NvsPartitionId> EspNvs<T> {
                 // bail on error
                 esp!(err)?;
 
-                Ok(Some(unsafe {
-                    core::str::from_utf8_unchecked(&(buf[..len - 1]))
-                }))
+                core::str::from_utf8(&buf[..len - 1])
+                    .map(Some)
+                    .map_err(|_| EspError::from_infallible::<ESP_ERR_INVALID_RESPONSE>())
             }
         }
     }
@@ -853,47 +853,62 @@ impl<'a> EspNvsKeys<'a> {
     /// Returns the next key in the NVS namespace and its data type.
     ///
     /// After the last key is returned, this function will return `None` on subsequent calls.
+    ///
+    /// Skips, with a warning, an entry whose key name is not UTF-8 or whose data type is unknown.
     pub fn next_key(&mut self) -> Option<(&str, NvsDataType)> {
-        if self.is_exhausted || self.raw_iter.is_null() {
-            return None;
-        }
-
-        let mut info: nvs_entry_info_t = Default::default();
-        match unsafe { nvs_entry_info(self.raw_iter, &mut info as *mut _) } {
-            ESP_ERR_NVS_NOT_FOUND => {
-                self.is_exhausted = true;
-                None
+        loop {
+            if self.is_exhausted || self.raw_iter.is_null() {
+                return None;
             }
-            ESP_OK => {
-                // For the next iteration, the iterator must be advanced to the next entry,
-                // otherwise it will return the same entry again.
-                //
-                // This function call will fail if the iterator is
-                // - null, which is checked before this call
-                // - exhausted (if it is, it will set self.raw_iter to null and iteration will stop)
-                //
-                // For convenience, the error is ignored here, because it should never happen anyway.
-                // The usage example in C simply stops the iteration on error too and does not do any
-                // error handling.
-                let _ = esp!(unsafe { nvs_entry_next(&mut self.raw_iter as *mut _) });
 
-                // Copy the current key name into the buffer to make a str
-                // that lives for the lifetime of the &mut self borrow.
-                self.key_name_buffer[..info.key.len()].copy_from_slice(&info.key[..]);
+            let mut info: nvs_entry_info_t = Default::default();
+            match unsafe { nvs_entry_info(self.raw_iter, &mut info as *mut _) } {
+                ESP_ERR_NVS_NOT_FOUND => {
+                    self.is_exhausted = true;
+                    return None;
+                }
+                ESP_OK => {
+                    // For the next iteration, the iterator must be advanced to the next entry,
+                    // otherwise it will return the same entry again.
+                    //
+                    // This function call will fail if the iterator is
+                    // - null, which is checked before this call
+                    // - exhausted (if it is, it will set self.raw_iter to null and iteration will stop)
+                    //
+                    // For convenience, the error is ignored here, because it should never happen anyway.
+                    // The usage example in C simply stops the iteration on error too and does not do any
+                    // error handling.
+                    let _ = esp!(unsafe { nvs_entry_next(&mut self.raw_iter as *mut _) });
 
-                Some((
-                    from_cstr(&self.key_name_buffer[..info.key.len()]),
-                    NvsDataType::from_nvs_type(info.type_).expect("Unknown NVS data type"),
-                ))
+                    // Copy the current key name into the buffer to make a str
+                    // that lives for the lifetime of the &mut self borrow.
+                    self.key_name_buffer[..info.key.len()].copy_from_slice(&info.key[..]);
+
+                    let key_is_utf8 =
+                        from_cstr_fallible(&self.key_name_buffer[..info.key.len()]).is_ok();
+                    match NvsDataType::from_nvs_type(info.type_) {
+                        Some(data_type) if key_is_utf8 => {
+                            return Some((
+                                from_cstr(&self.key_name_buffer[..info.key.len()]),
+                                data_type,
+                            ));
+                        }
+                        Some(_) => warn!(
+                            "Skipping an NVS entry whose key name is not valid UTF-8: {:?}",
+                            &self.key_name_buffer[..info.key.len()]
+                        ),
+                        None => warn!("Skipping an NVS entry of unknown data type {}", info.type_),
+                    }
+                }
+                // The nvs_entry_info only fails if any of the arguments are null.
+                // The nvs_entry_info is never null, and self.raw_iter is checked for null before the invocation.
+                //
+                // Therefore this should never happen.
+                err => unreachable!(
+                    "Unexpected error while iterating over NVS entries: {:?}",
+                    esp!(err)
+                ),
             }
-            // The nvs_entry_info only fails if any of the arguments are null.
-            // The nvs_entry_info is never null, and self.raw_iter is checked for null before the invocation.
-            //
-            // Therefore this should never happen.
-            err => unreachable!(
-                "Unexpected error while iterating over NVS entries: {:?}",
-                esp!(err)
-            ),
         }
     }
 }

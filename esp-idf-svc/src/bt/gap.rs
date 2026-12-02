@@ -20,7 +20,7 @@ use ::log::trace;
 
 use num_enum::TryFromPrimitive;
 
-use crate::private::cstr::to_cstring_arg;
+use crate::private::cstr::{to_cstring_arg, utf8_prefix};
 use crate::sys::*;
 
 use super::{BdAddr, BtClassicEnabled, BtDriver, BtSingleton, BtStatus, BtUuid};
@@ -103,7 +103,7 @@ impl Eir<'_> {
         T: Borrow<BtDriver<'d, M>>,
     {
         self.resolve(EirType::ShortLocalName)
-            .map(|slice| unsafe { core::str::from_utf8_unchecked(slice) })
+            .and_then(|slice| core::str::from_utf8(slice).ok())
     }
 
     pub fn local_name<'d, M, T>(&self) -> Option<&str>
@@ -112,7 +112,7 @@ impl Eir<'_> {
         T: Borrow<BtDriver<'d, M>>,
     {
         self.resolve(EirType::LocalName)
-            .map(|slice| unsafe { core::str::from_utf8_unchecked(slice) })
+            .and_then(|slice| core::str::from_utf8(slice).ok())
     }
 
     pub fn url<'d, M, T>(&self) -> Option<&str>
@@ -121,7 +121,7 @@ impl Eir<'_> {
         T: Borrow<BtDriver<'d, M>>,
     {
         self.resolve(EirType::Url)
-            .map(|slice| unsafe { core::str::from_utf8_unchecked(slice) })
+            .and_then(|slice| core::str::from_utf8(slice).ok())
     }
 
     pub fn manufacturer_data<'d, M, T>(&self) -> Option<&[u8]>
@@ -240,12 +240,7 @@ impl From<&esp_bt_eir_data_t> for EirData<'_> {
             manufacturer_data: unsafe {
                 core::slice::from_raw_parts(data.p_manufacturer_data, data.manufacturer_len as _)
             },
-            url: unsafe {
-                core::str::from_utf8_unchecked(core::slice::from_raw_parts(
-                    data.p_url,
-                    data.url_len as _,
-                ))
-            },
+            url: utf8_prefix(unsafe { core::slice::from_raw_parts(data.p_url, data.url_len as _) }),
         }
     }
 }
@@ -373,7 +368,7 @@ impl PropData<'_> {
         unsafe {
             match self.data.type_ {
                 esp_bt_gap_dev_prop_type_t_ESP_BT_GAP_DEV_PROP_BDNAME => {
-                    DeviceProp::BdName(core::str::from_utf8_unchecked(core::slice::from_raw_parts(
+                    DeviceProp::BdName(utf8_prefix(core::slice::from_raw_parts(
                         self.data.val as *mut u8 as *const _,
                         self.data.len as _,
                     )))
@@ -526,7 +521,7 @@ impl<'a> From<(esp_bt_gap_cb_event_t, &'a esp_bt_gap_cb_param_t)> for GapEvent<'
                 esp_bt_gap_cb_event_t_ESP_BT_GAP_AUTH_CMPL_EVT => Self::AuthenticationCompleted {
                     bd_addr: param.auth_cmpl.bda.into(),
                     status: param.auth_cmpl.stat.try_into().unwrap(),
-                    device_name: core::str::from_utf8_unchecked(
+                    device_name: utf8_prefix(
                         &param.auth_cmpl.device_name
                             [..strlen(&param.auth_cmpl.device_name as *const _ as *const _) as _],
                     ),
@@ -565,7 +560,7 @@ impl<'a> From<(esp_bt_gap_cb_event_t, &'a esp_bt_gap_cb_param_t)> for GapEvent<'
                 esp_bt_gap_cb_event_t_ESP_BT_GAP_READ_REMOTE_NAME_EVT => Self::RemoteName {
                     bd_addr: param.read_rmt_name.bda.into(),
                     status: param.read_rmt_name.stat.try_into().unwrap(),
-                    name: core::str::from_utf8_unchecked(
+                    name: utf8_prefix(
                         &param.read_rmt_name.rmt_name
                             [..strlen(param.read_rmt_name.rmt_name.as_ptr() as *const _) as _],
                     ),
