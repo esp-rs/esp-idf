@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- LEDC: `LedcDriver::new_with_config` and `ledc::config::ChannelConfig`, whose `output_invert` sets `output_invert` of the channel config, so that duty 0, `disable()` and the stop turn off an active-low LED
+
 ## [0.48.0] - 2026-11-23
 
 ### Added
