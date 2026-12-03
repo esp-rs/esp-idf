@@ -1356,6 +1356,9 @@ pub mod queue {
                 pub fn new($($field: &'a Queue<$ty>),+) -> Result<Self, EspError> {
                     let event_queue_length = 0usize $(+ $field.capacity())+;
                     let set_ptr = unsafe { sys::xQueueCreateSet(event_queue_length as u32) };
+                    if set_ptr.is_null() {
+                        return Err(EspError::from_infallible::<ESP_ERR_NO_MEM>());
+                    }
 
                     // Add each queue in order.  On the first failure, remove
                     // every queue that was already added (by attempting to
