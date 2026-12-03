@@ -569,6 +569,8 @@ impl EspHttpConnection {
 
                 if status::REDIRECT.contains(&status) && status != 304 {
                     if redirects == MAX_REDIRECTS {
+                        // Close, so that the next `initiate_request` on this connection does not panic.
+                        self.close()?;
                         return Err(EspError::from_infallible::<ESP_ERR_HTTP_MAX_REDIRECT>());
                     }
                     redirects += 1;
