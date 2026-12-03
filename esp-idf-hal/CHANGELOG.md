@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- `task::CriticalSection` no longer panics on `unwrap` when the heap cannot hold its mutex at the first entry, and it tries the allocation again at the next entry. `gpio::enable_isr_service`, `LedcDriver::new`, `Peripherals::take`, the interrupt wake runner's `start`, the legacy PCNT driver and the SD host drivers' constructors return `ESP_ERR_NO_MEM` in that case
+
 ## [0.48.0] - 2026-11-23
 
 ### Added

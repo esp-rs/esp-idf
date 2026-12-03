@@ -472,16 +472,24 @@ pub struct CriticalSection(Cell<Option<NonNull<QueueDefinition>>>, AtomicBool);
 const QUEUE_TYPE_RECURSIVE_MUTEX: u8 = 4;
 
 #[inline(always)]
-#[link_section = ".iram1.cs_enter"]
-fn enter(cs: &CriticalSection) {
+#[link_section = ".iram1.cs_try_enter"]
+fn try_enter(cs: &CriticalSection) -> Result<(), EspError> {
     if !cs.1.load(Ordering::SeqCst) {
         interrupt::free(|| {
             if !cs.1.load(Ordering::SeqCst) {
-                let ptr = unsafe { xQueueCreateMutex(QUEUE_TYPE_RECURSIVE_MUTEX) };
-                cs.0.set(NonNull::new(ptr));
-                cs.1.store(true, Ordering::SeqCst);
+                // A failed allocation leaves the flag unset, so the next entry tries again.
+                if let Some(ptr) =
+                    NonNull::new(unsafe { xQueueCreateMutex(QUEUE_TYPE_RECURSIVE_MUTEX) })
+                {
+                    cs.0.set(Some(ptr));
+                    cs.1.store(true, Ordering::SeqCst);
+                }
             }
         });
+    }
+
+    if !cs.1.load(Ordering::SeqCst) {
+        return Err(EspError::from_infallible::<ESP_ERR_NO_MEM>());
     }
 
     let res =
@@ -489,6 +497,16 @@ fn enter(cs: &CriticalSection) {
 
     if !res {
         unreachable!();
+    }
+
+    Ok(())
+}
+
+#[inline(always)]
+#[link_section = ".iram1.cs_enter"]
+fn enter(cs: &CriticalSection) {
+    if try_enter(cs).is_err() {
+        panic!("CriticalSection: cannot allocate its mutex");
     }
 }
 
@@ -518,6 +536,13 @@ impl CriticalSection {
         enter(self);
 
         CriticalSectionGuard(self)
+    }
+
+    #[inline(always)]
+    pub(crate) fn try_enter(&self) -> Result<CriticalSectionGuard<'_>, EspError> {
+        try_enter(self)?;
+
+        Ok(CriticalSectionGuard(self))
     }
 }
 

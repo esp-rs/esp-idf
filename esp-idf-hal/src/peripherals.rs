@@ -175,7 +175,7 @@ impl Peripherals {
                 { crate::sys::ESP_ERR_INVALID_STATE },
             >())
         } else {
-            let _guard = TAKEN_CS.enter();
+            let _guard = TAKEN_CS.try_enter()?;
 
             if !TAKEN.load(core::sync::atomic::Ordering::SeqCst) {
                 TAKEN.store(true, core::sync::atomic::Ordering::SeqCst);

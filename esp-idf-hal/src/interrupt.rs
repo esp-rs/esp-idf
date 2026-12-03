@@ -394,7 +394,7 @@ pub mod asynch {
 
         /// Starts the wake runner. Returns `false` if it had been already started.
         pub fn start(&'static self) -> Result<bool, EspError> {
-            let _guard = self.task_cs.enter();
+            let _guard = self.task_cs.try_enter()?;
 
             if self.task.load(Ordering::SeqCst).is_null() {
                 let task = unsafe {

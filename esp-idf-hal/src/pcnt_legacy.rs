@@ -595,7 +595,7 @@ fn enable_isr_service() -> Result<(), EspError> {
     use core::sync::atomic::Ordering;
 
     if !ISR_SERVICE_ENABLED.load(Ordering::SeqCst) {
-        let _cs = PCNT_CS.enter();
+        let _cs = PCNT_CS.try_enter()?;
 
         if !ISR_SERVICE_ENABLED.load(Ordering::SeqCst) {
             esp!(unsafe { pcnt_isr_service_install(ISR_ALLOC_FLAGS.load(Ordering::SeqCst) as _) })?;

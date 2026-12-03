@@ -499,7 +499,7 @@ impl<'d> SdMmcHostDriver<'d> {
         };
 
         {
-            let _cs = USED_SLOTS_CS.enter();
+            let _cs = USED_SLOTS_CS.try_enter()?;
 
             if USED_SLOTS.load(Ordering::SeqCst) == 0 {
                 esp!(unsafe { sdmmc_host_init() })?;

@@ -62,7 +62,7 @@ where
         };
 
         {
-            let _cs = USED_CS.enter();
+            let _cs = USED_CS.try_enter()?;
 
             if USED.load(Ordering::SeqCst) == 0 {
                 esp!(unsafe { sdspi_host_init() })?;
