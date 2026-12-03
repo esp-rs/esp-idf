@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Breaking
+- `task::queue::Queue::new` now returns `Result<Self, EspError>`, with `ESP_ERR_NO_MEM` when the heap cannot hold the queue. Before, it kept the NULL handle of the failed allocation, and the drop of that queue aborted in `vQueueDelete`
+
 ### Added
 - LEDC: `LedcDriver::new_with_config` and `ledc::config::ChannelConfig`, whose `output_invert` sets `output_invert` of the channel config, so that duty 0, `disable()` and the stop turn off an active-low LED
 

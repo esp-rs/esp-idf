@@ -986,7 +986,7 @@ pub mod queue {
         mem::{size_of, MaybeUninit},
     };
 
-    use esp_idf_sys::{EspError, TickType_t, ESP_FAIL};
+    use esp_idf_sys::{EspError, TickType_t, ESP_ERR_NO_MEM, ESP_FAIL};
 
     use crate::sys;
 
@@ -1010,13 +1010,18 @@ pub mod queue {
         // might be able to lift restriction in the future
         T: Copy,
     {
-        /// Allocate a new queue on the heap.
-        pub fn new(size: usize) -> Self {
-            Queue {
-                ptr: unsafe { sys::xQueueGenericCreate(size as u32, size_of::<T>() as u32, 0) },
+        /// Allocate a new queue on the heap, or return `ESP_ERR_NO_MEM` when the heap cannot hold it.
+        pub fn new(size: usize) -> Result<Self, EspError> {
+            let ptr = unsafe { sys::xQueueGenericCreate(size as u32, size_of::<T>() as u32, 0) };
+            if ptr.is_null() {
+                return Err(EspError::from_infallible::<ESP_ERR_NO_MEM>());
+            }
+
+            Ok(Queue {
+                ptr,
                 is_owned: true,
                 _marker: PhantomData,
-            }
+            })
         }
 
         /// Create a new queue which is not deleted on `Drop`, but owned by somebody else.

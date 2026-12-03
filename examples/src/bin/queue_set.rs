@@ -23,9 +23,9 @@ fn main() -> anyhow::Result<()> {
 
     // Create three queues with a capacity of 4 items each.
     // Wrap them in Arc so they can be shared with producer threads.
-    let q_sensor: Arc<Queue<u32>> = Arc::new(Queue::new(4));
-    let q_temp: Arc<Queue<f32>> = Arc::new(Queue::new(4));
-    let q_pressure: Arc<Queue<i16>> = Arc::new(Queue::new(4));
+    let q_sensor: Arc<Queue<u32>> = Arc::new(Queue::new(4)?);
+    let q_temp: Arc<Queue<f32>> = Arc::new(Queue::new(4)?);
+    let q_pressure: Arc<Queue<i16>> = Arc::new(Queue::new(4)?);
 
     // Clone Arc handles for the producer threads.
     let q_sensor_tx = q_sensor.clone();
