@@ -986,7 +986,7 @@ pub mod queue {
         mem::{size_of, MaybeUninit},
     };
 
-    use esp_idf_sys::{EspError, TickType_t, ESP_FAIL};
+    use esp_idf_sys::{EspError, TickType_t, ESP_ERR_NO_MEM, ESP_FAIL};
 
     use crate::sys;
 
@@ -1011,12 +1011,24 @@ pub mod queue {
         T: Copy,
     {
         /// Allocate a new queue on the heap.
+        ///
+        /// Panics when the heap cannot hold the queue. [`Self::try_new`] returns the error instead.
         pub fn new(size: usize) -> Self {
-            Queue {
-                ptr: unsafe { sys::xQueueGenericCreate(size as u32, size_of::<T>() as u32, 0) },
+            Self::try_new(size).expect("Queue: cannot allocate the queue")
+        }
+
+        /// Allocate a new queue on the heap, or return `ESP_ERR_NO_MEM` when the heap cannot hold it.
+        pub fn try_new(size: usize) -> Result<Self, EspError> {
+            let ptr = unsafe { sys::xQueueGenericCreate(size as u32, size_of::<T>() as u32, 0) };
+            if ptr.is_null() {
+                return Err(EspError::from_infallible::<ESP_ERR_NO_MEM>());
+            }
+
+            Ok(Queue {
+                ptr,
                 is_owned: true,
                 _marker: PhantomData,
-            }
+            })
         }
 
         /// Create a new queue which is not deleted on `Drop`, but owned by somebody else.
@@ -1351,6 +1363,9 @@ pub mod queue {
                 pub fn new($($field: &'a Queue<$ty>),+) -> Result<Self, EspError> {
                     let event_queue_length = 0usize $(+ $field.capacity())+;
                     let set_ptr = unsafe { sys::xQueueCreateSet(event_queue_length as u32) };
+                    if set_ptr.is_null() {
+                        return Err(EspError::from_infallible::<ESP_ERR_NO_MEM>());
+                    }
 
                     // Add each queue in order.  On the first failure, remove
                     // every queue that was already added (by attempting to
