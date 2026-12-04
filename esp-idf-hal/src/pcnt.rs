@@ -231,8 +231,7 @@ pub mod config {
         /// will be treated as noise and will not increase/decrease the
         /// internal counter.
         ///
-        /// The upper limit for the maximum glitch width seems to be 1023ns
-        /// (this might be different, depending on the chip).
+        /// The upper limit is 1023 cycles of the APB clock (about 12.8 µs at 80 MHz).
         pub max_glitch: Duration,
         // This field is intentionally hidden to prevent non-exhaustive pattern matching.
         // You should only construct this struct using the `..Default::default()` pattern.
