@@ -1373,7 +1373,7 @@ pub fn enable_isr_service() -> Result<(), EspError> {
     use core::sync::atomic::Ordering;
 
     if !ISR_SERVICE_ENABLED.load(Ordering::SeqCst) {
-        let _guard = ISR_SERVICE_ENABLED_CS.enter();
+        let _guard = ISR_SERVICE_ENABLED_CS.try_enter()?;
 
         if !ISR_SERVICE_ENABLED.load(Ordering::SeqCst) {
             esp!(unsafe { gpio_install_isr_service(ISR_ALLOC_FLAGS.load(Ordering::SeqCst) as _) })?;

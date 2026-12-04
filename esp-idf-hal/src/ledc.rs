@@ -246,7 +246,7 @@ impl<'d> LedcDriver<'d> {
         B: Borrow<LedcTimerDriver<'d, C::SpeedMode>>,
     {
         if !FADE_FUNC_INSTALLED.load(Ordering::SeqCst) {
-            let _guard = FADE_FUNC_INSTALLED_CS.enter();
+            let _guard = FADE_FUNC_INSTALLED_CS.try_enter()?;
 
             if !FADE_FUNC_INSTALLED.load(Ordering::SeqCst) {
                 // It looks like ledc_channel_config requires the face function to
