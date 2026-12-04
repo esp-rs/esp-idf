@@ -86,6 +86,32 @@ pub mod config {
             Self::new()
         }
     }
+
+    #[derive(Clone, Debug, Eq, PartialEq)]
+    pub struct ChannelConfig {
+        /// Inverts the output, so that duty 0, `disable()` and the stop drive the pin high.
+        pub output_invert: bool,
+    }
+
+    impl ChannelConfig {
+        pub const fn new() -> Self {
+            Self {
+                output_invert: false,
+            }
+        }
+
+        #[must_use]
+        pub fn output_invert(mut self, invert: bool) -> Self {
+            self.output_invert = invert;
+            self
+        }
+    }
+
+    impl Default for ChannelConfig {
+        fn default() -> Self {
+            Self::new()
+        }
+    }
 }
 
 /// LED Control timer driver
@@ -187,6 +213,7 @@ pub struct LedcDriver<'d> {
     hpoint: HPoint,
     speed_mode: ledc_mode_t,
     max_duty: Duty,
+    output_invert: bool,
     _p: PhantomData<&'d mut ()>,
 }
 
@@ -196,9 +223,23 @@ pub struct LedcDriver<'d> {
 impl<'d> LedcDriver<'d> {
     /// Creates a new LED Control driver
     pub fn new<C, B>(
+        channel: C,
+        timer_driver: B,
+        pin: impl OutputPin + 'd,
+    ) -> Result<Self, EspError>
+    where
+        C: LedcChannel + 'd,
+        B: Borrow<LedcTimerDriver<'d, C::SpeedMode>>,
+    {
+        Self::new_with_config(channel, timer_driver, pin, &config::ChannelConfig::new())
+    }
+
+    /// Creates a new LED Control driver with the given channel configuration.
+    pub fn new_with_config<C, B>(
         _channel: C,
         timer_driver: B,
         pin: impl OutputPin + 'd,
+        config: &config::ChannelConfig,
     ) -> Result<Self, EspError>
     where
         C: LedcChannel + 'd,
@@ -227,6 +268,7 @@ impl<'d> LedcDriver<'d> {
             max_duty: timer_driver.borrow().max_duty,
             timer: timer_driver.borrow().timer() as _,
             channel: C::channel() as _,
+            output_invert: config.output_invert,
             _p: PhantomData,
         };
 
@@ -238,7 +280,7 @@ impl<'d> LedcDriver<'d> {
     /// Applies LEDC configuration with a specific pin
     /// Can be used to reconfigure the LEDC driver with a different pin
     pub fn config_with_pin(&mut self, pin: impl OutputPin + 'd) -> Result<(), EspError> {
-        let channel_config = ledc_channel_config_t {
+        let mut channel_config = ledc_channel_config_t {
             speed_mode: self.speed_mode,
             channel: self.channel as u32,
             timer_sel: self.timer as u32,
@@ -248,6 +290,9 @@ impl<'d> LedcDriver<'d> {
             hpoint: self.hpoint as _,
             ..Default::default()
         };
+        channel_config
+            .flags
+            .set_output_invert(self.output_invert as _);
 
         // SAFETY: As long as we have borrowed the timer, we are safe to use
         // it.

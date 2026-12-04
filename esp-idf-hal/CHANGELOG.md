@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- LEDC: `LedcDriver::new_with_config` and `ledc::config::ChannelConfig`, whose `output_invert` sets `output_invert` of the channel config, so that duty 0, `disable()` and the stop turn off an active-low LED
+
 ### Fixed
 - PCNT: the `GlitchFilterConfig::max_glitch` doc gives the limit that ESP-IDF applies, 1023 APB clock cycles (about 12.8 µs at 80 MHz), not about 1023 ns
 
