@@ -1010,8 +1010,15 @@ pub mod queue {
         // might be able to lift restriction in the future
         T: Copy,
     {
+        /// Allocate a new queue on the heap.
+        ///
+        /// Panics when the heap cannot hold the queue. [`Self::try_new`] returns the error instead.
+        pub fn new(size: usize) -> Self {
+            Self::try_new(size).expect("Queue: cannot allocate the queue")
+        }
+
         /// Allocate a new queue on the heap, or return `ESP_ERR_NO_MEM` when the heap cannot hold it.
-        pub fn new(size: usize) -> Result<Self, EspError> {
+        pub fn try_new(size: usize) -> Result<Self, EspError> {
             let ptr = unsafe { sys::xQueueGenericCreate(size as u32, size_of::<T>() as u32, 0) };
             if ptr.is_null() {
                 return Err(EspError::from_infallible::<ESP_ERR_NO_MEM>());

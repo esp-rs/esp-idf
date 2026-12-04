@@ -7,15 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Breaking
-- `task::queue::Queue::new` now returns `Result<Self, EspError>`, with `ESP_ERR_NO_MEM` when the heap cannot hold the queue. Before, it kept the NULL handle of the failed allocation, and the drop of that queue aborted in `vQueueDelete`
-
 ### Added
 - LEDC: `LedcDriver::new_with_config` and `ledc::config::ChannelConfig`, whose `output_invert` sets `output_invert` of the channel config, so that duty 0, `disable()` and the stop turn off an active-low LED
+- `task::queue::Queue::try_new`, which returns `ESP_ERR_NO_MEM` when the heap cannot hold the queue
 
 ### Fixed
 - PCNT: the `GlitchFilterConfig::max_glitch` doc gives the limit that ESP-IDF applies, 1023 APB clock cycles (about 12.8 µs at 80 MHz), not about 1023 ns
 - `task::CriticalSection` no longer panics on `unwrap` when the heap cannot hold its mutex at the first entry, and it tries the allocation again at the next entry. `gpio::enable_isr_service`, `LedcDriver::new`, `Peripherals::take`, the interrupt wake runner's `start`, the legacy PCNT driver and the SD host drivers' constructors return `ESP_ERR_NO_MEM` in that case
+- `task::queue::Queue::new` panics with a message when the heap cannot hold the queue. Before, it kept the NULL handle of the failed allocation, and the drop of that queue aborted in `vQueueDelete`
 - `task::queue::QueueSet2`, `QueueSet3` and `QueueSet4` `new` return `ESP_ERR_NO_MEM` when the heap cannot hold the set. Before, they returned the NULL handle of the failed allocation, and the drop of the set aborted in `vQueueDelete`
 
 ## [0.48.0] - 2026-11-23

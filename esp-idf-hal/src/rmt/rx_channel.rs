@@ -74,7 +74,7 @@ impl<'d> RxChannelDriver<'d> {
             gpio_num: pin.pin() as _,
         };
 
-        let queue = Queue::new(Self::ISR_QUEUE_SIZE)?;
+        let queue = Queue::try_new(Self::ISR_QUEUE_SIZE)?;
 
         let mut handle: rmt_channel_handle_t = ptr::null_mut();
         esp!(unsafe { rmt_new_rx_channel(&sys_config, &mut handle) })?;
