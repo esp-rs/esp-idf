@@ -317,6 +317,9 @@ impl EspHttpConnection {
             unsafe { esp_http_client_delete_header(self.raw_client, c_name.as_ptr() as _) };
         }
 
+        // Before ESP-IDF v5.5.5 (and on v6.0.0), `esp_http_client_open` keeps the `Transfer-Encoding` of a chunked POST.
+        unsafe { esp_http_client_delete_header(self.raw_client, c"Transfer-Encoding".as_ptr()) };
+
         for (name, value) in headers {
             if name.eq_ignore_ascii_case("Content-Length") {
                 if let Ok(len) = value.parse::<i64>() {
@@ -587,6 +590,12 @@ impl EspHttpConnection {
                     })?;
                     esp!(unsafe { esp_http_client_set_redirection(self.raw_client) })?;
                     self.request_content_len = 0;
+                    unsafe {
+                        esp_http_client_delete_header(
+                            self.raw_client,
+                            c"Transfer-Encoding".as_ptr(),
+                        )
+                    };
                     esp!(unsafe {
                         esp_http_client_open(self.raw_client, self.request_content_len as i32)
                     })?;
