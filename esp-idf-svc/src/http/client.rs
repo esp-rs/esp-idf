@@ -33,6 +33,9 @@ pub use embedded_svc::http::client::{Connection, Request, Response};
 
 pub use super::*;
 
+// ESP-IDF's `DEFAULT_MAX_REDIRECT`, which it applies only in `esp_http_client_perform`.
+const MAX_REDIRECTS: u32 = 10;
+
 impl From<Method> for Newtype<(esp_http_client_method_t, ())> {
     fn from(method: Method) -> Self {
         Self((
@@ -314,6 +317,9 @@ impl EspHttpConnection {
             unsafe { esp_http_client_delete_header(self.raw_client, c_name.as_ptr() as _) };
         }
 
+        // Before ESP-IDF v5.5.5 (and on v6.0.0), `esp_http_client_open` keeps the `Transfer-Encoding` of a chunked POST.
+        unsafe { esp_http_client_delete_header(self.raw_client, c"Transfer-Encoding".as_ptr()) };
+
         for (name, value) in headers {
             if name.eq_ignore_ascii_case("Content-Length") {
                 if let Ok(len) = value.parse::<i64>() {
@@ -528,6 +534,8 @@ impl EspHttpConnection {
         self.headers.clear();
         *self.content_len_header.get_mut() = None;
 
+        let mut redirects = 0;
+
         loop {
             // TODO: Implement a mechanism where the client can declare in which header it is interested
             let headers_ptr = &mut self.headers as *mut BTreeMap<Uncased, String>;
@@ -563,6 +571,13 @@ impl EspHttpConnection {
                 let status = unsafe { esp_http_client_get_status_code(self.raw_client) as u16 };
 
                 if status::REDIRECT.contains(&status) && status != 304 {
+                    if redirects == MAX_REDIRECTS {
+                        // Close, so that the next `initiate_request` on this connection does not panic.
+                        self.close()?;
+                        return Err(EspError::from_infallible::<ESP_ERR_HTTP_MAX_REDIRECT>());
+                    }
+                    redirects += 1;
+
                     info!("Got response {status}, about to follow redirect");
 
                     let mut len = 0_i32;
@@ -574,6 +589,13 @@ impl EspHttpConnection {
                         )
                     })?;
                     esp!(unsafe { esp_http_client_set_redirection(self.raw_client) })?;
+                    self.request_content_len = 0;
+                    unsafe {
+                        esp_http_client_delete_header(
+                            self.raw_client,
+                            c"Transfer-Encoding".as_ptr(),
+                        )
+                    };
                     esp!(unsafe {
                         esp_http_client_open(self.raw_client, self.request_content_len as i32)
                     })?;
