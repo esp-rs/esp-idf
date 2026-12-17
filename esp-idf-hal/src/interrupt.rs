@@ -664,14 +664,26 @@ pub mod asynch {
 
 #[cfg(feature = "embassy-sync")]
 pub mod embassy_sync {
-    use embassy_sync::blocking_mutex::raw::RawMutex;
+    use core::cell::Cell;
+
+    use mutex_traits::{ConstInit, ScopedRawMutex};
 
     /// A mutex that allows borrowing data across executors and interrupts.
+    ///
+    /// It implements `ScopedRawMutex` and `ConstInit` from `mutex-traits`, which makes it an
+    /// `embassy-sync` 0.9 `RawMutex`, and the `RawMutex` trait of `embassy-sync` 0.8.
+    ///
+    /// Locking it again from within its lock works with the `embassy-sync` 0.8 trait. With
+    /// `ScopedRawMutex`, `with_lock` panics and `try_with_lock` returns `None` instead, as the
+    /// `embassy-sync` 0.9 `Mutex` gives `&mut T`.
     ///
     /// # Safety
     ///
     /// This mutex is safe to share between different executors and interrupts.
-    pub struct IsrRawMutex(());
+    pub struct IsrRawMutex {
+        // Only accessed inside `super::free`, which keeps other contexts out
+        locked: Cell<bool>,
+    }
 
     unsafe impl Send for IsrRawMutex {}
     unsafe impl Sync for IsrRawMutex {}
@@ -679,7 +691,9 @@ pub mod embassy_sync {
     impl IsrRawMutex {
         /// Create a new `IsrRawMutex`.
         pub const fn new() -> Self {
-            Self(())
+            Self {
+                locked: Cell::new(false),
+            }
         }
     }
 
@@ -689,11 +703,66 @@ pub mod embassy_sync {
         }
     }
 
-    unsafe impl RawMutex for IsrRawMutex {
+    impl ConstInit for IsrRawMutex {
+        #[allow(clippy::declare_interior_mutable_const)]
+        const INIT: Self = Self::new();
+    }
+
+    // Safety: `super::free` keeps other contexts out, and the lock flag catches a nested lock
+    unsafe impl ScopedRawMutex for IsrRawMutex {
+        fn try_with_lock<R>(&self, f: impl FnOnce() -> R) -> Option<R> {
+            super::free(|| {
+                if self.locked.replace(true) {
+                    return None;
+                }
+
+                let _restore = Restore(&self.locked, false);
+
+                Some(f())
+            })
+        }
+
+        fn with_lock<R>(&self, f: impl FnOnce() -> R) -> R {
+            // Only a nested lock fails, and it panics outside of the critical section
+            match self.try_with_lock(f) {
+                Some(result) => result,
+                None => locked_reentrantly(),
+            }
+        }
+
+        fn is_locked(&self) -> bool {
+            super::free(|| self.locked.get())
+        }
+    }
+
+    unsafe impl embassy_sync_08::blocking_mutex::raw::RawMutex for IsrRawMutex {
+        #[allow(clippy::declare_interior_mutable_const)]
         const INIT: Self = Self::new();
 
         fn lock<R>(&self, f: impl FnOnce() -> R) -> R {
-            super::free(f)
+            super::free(|| {
+                // Sets the lock flag for `is_locked` and `with_lock`. Nested locks are fine with
+                // this trait, so the flag gets its old value back on exit.
+                let _restore = Restore(&self.locked, self.locked.replace(true));
+
+                f()
+            })
         }
+    }
+
+    /// Sets the lock flag of an [`IsrRawMutex`] back to the given value when dropped, also when
+    /// the closure that holds the lock panics.
+    struct Restore<'a>(&'a Cell<bool>, bool);
+
+    impl Drop for Restore<'_> {
+        fn drop(&mut self) {
+            self.0.set(self.1);
+        }
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn locked_reentrantly() -> ! {
+        panic!("IsrRawMutex locked reentrantly")
     }
 }
