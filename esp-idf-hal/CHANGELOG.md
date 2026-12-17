@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - LEDC: `LedcDriver::new_with_config` and `ledc::config::ChannelConfig`, whose `output_invert` sets `output_invert` of the channel config, so that duty 0, `disable()` and the stop turn off an active-low LED
 - `task::queue::Queue::try_new`, which returns `ESP_ERR_NO_MEM` when the heap cannot hold the queue
+- `EspRawMutex` and `IsrRawMutex` implement `ScopedRawMutex` and `ConstInit` from `mutex-traits`, so they work with `embassy-sync` 0.9; locking them again from within their lock panics with these traits
+
+### Changed
+- The SPI drivers use `embassy-sync` 0.9; `embassy-sync` 0.8 is still a dependency, for the `RawMutex` impls of `EspRawMutex` and `IsrRawMutex`
 
 ### Fixed
 - PCNT: the `GlitchFilterConfig::max_glitch` doc gives the limit that ESP-IDF applies, 1023 APB clock cycles (about 12.8 µs at 80 MHz), not about 1023 ns

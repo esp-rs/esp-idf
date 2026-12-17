@@ -67,6 +67,8 @@ enumset = { workspace = true }
 log = { workspace = true }
 atomic-waker = { workspace = true }
 embassy-sync = { workspace = true }
+embassy-sync-08 = { workspace = true }
+mutex-traits = { workspace = true }
 embedded-graphics-core = { workspace = true, optional = true }
 
 [build-dependencies]

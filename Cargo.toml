@@ -57,7 +57,10 @@ uncased = { version = "0.9.7", default-features = false }
 futures-io = "0.3"
 
 # embassy
-embassy-sync = { version = "0.8", default-features = false }
+embassy-sync = { version = "0.9", default-features = false }
+# Only for the `RawMutex` impls of embassy-sync 0.8, until those are retired
+embassy-sync-08 = { package = "embassy-sync", version = "0.8", default-features = false }
+mutex-traits = "1.0.1"
 embassy-futures = { version = "0.1.2", default-features = false }
 embassy-time-driver = { version = "0.2.1", features = ["tick-hz-1_000_000"] }
 embassy-time-queue-utils = "0.3"

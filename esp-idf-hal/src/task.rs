@@ -471,9 +471,10 @@ pub struct CriticalSection(Cell<Option<NonNull<QueueDefinition>>>, AtomicBool);
 // Not available in the esp-idf-sys bindings
 const QUEUE_TYPE_RECURSIVE_MUTEX: u8 = 4;
 
+/// Returns the mutex of `cs`, allocating it on first use.
 #[inline(always)]
-#[link_section = ".iram1.cs_try_enter"]
-fn try_enter(cs: &CriticalSection) -> Result<(), EspError> {
+#[link_section = ".iram1.cs_mutex"]
+fn mutex(cs: &CriticalSection) -> Result<NonNull<QueueDefinition>, EspError> {
     if !cs.1.load(Ordering::SeqCst) {
         interrupt::free(|| {
             if !cs.1.load(Ordering::SeqCst) {
@@ -492,8 +493,13 @@ fn try_enter(cs: &CriticalSection) -> Result<(), EspError> {
         return Err(EspError::from_infallible::<ESP_ERR_NO_MEM>());
     }
 
-    let res =
-        unsafe { xQueueTakeMutexRecursive(cs.0.get().unwrap().as_ptr(), crate::delay::BLOCK) } != 0;
+    Ok(cs.0.get().unwrap())
+}
+
+#[inline(always)]
+#[link_section = ".iram1.cs_try_enter"]
+fn try_enter(cs: &CriticalSection) -> Result<(), EspError> {
+    let res = unsafe { xQueueTakeMutexRecursive(mutex(cs)?.as_ptr(), crate::delay::BLOCK) } != 0;
 
     if !res {
         unreachable!();
@@ -543,6 +549,27 @@ impl CriticalSection {
         try_enter(self)?;
 
         Ok(CriticalSectionGuard(self))
+    }
+
+    /// Enters the critical section if no other task is in it, without waiting.
+    fn enter_now(&self) -> Option<CriticalSectionGuard<'_>> {
+        let Ok(mutex) = mutex(self) else {
+            panic!("CriticalSection: cannot allocate its mutex");
+        };
+
+        let entered =
+            unsafe { xQueueTakeMutexRecursive(mutex.as_ptr(), crate::delay::NON_BLOCK) } != 0;
+
+        entered.then(|| CriticalSectionGuard(self))
+    }
+
+    /// Returns the task that is in the critical section, or null if no task is in it.
+    fn holder(&self) -> TaskHandle_t {
+        if self.1.load(Ordering::SeqCst) {
+            unsafe { xQueueGetMutexHolder(self.0.get().unwrap().as_ptr()) }
+        } else {
+            ptr::null_mut()
+        }
     }
 }
 
@@ -843,9 +870,18 @@ pub mod critical_section {
 }
 
 pub mod embassy_sync {
-    use embassy_sync::blocking_mutex::raw::RawMutex;
+    use esp_idf_sys::xTaskGetCurrentTaskHandle;
+
+    use mutex_traits::{ConstInit, ScopedRawMutex};
 
     /// A mutex that allows borrowing data across executors but NOT accross interrupts.
+    ///
+    /// It implements `ScopedRawMutex` and `ConstInit` from `mutex-traits`, which makes it an
+    /// `embassy-sync` 0.9 `RawMutex`, and the `RawMutex` trait of `embassy-sync` 0.8.
+    ///
+    /// Locking it again from the task that holds it works with the `embassy-sync` 0.8 trait. With
+    /// `ScopedRawMutex`, `with_lock` panics and `try_with_lock` returns `None` instead, as the
+    /// `embassy-sync` 0.9 `Mutex` gives `&mut T`.
     ///
     /// # Safety
     ///
@@ -866,9 +902,49 @@ pub mod embassy_sync {
         pub const fn new() -> Self {
             Self(super::CriticalSection::new())
         }
+
+        /// Returns `true` if the current task holds the lock.
+        fn is_locked_by_current_task(&self) -> bool {
+            // Other tasks take and release the lock at any time, but cannot make the current task
+            // its holder, or stop it from being the holder
+            self.0.holder() == unsafe { xTaskGetCurrentTaskHandle() }
+        }
     }
 
-    unsafe impl RawMutex for EspRawMutex {
+    impl ConstInit for EspRawMutex {
+        #[allow(clippy::declare_interior_mutable_const)]
+        const INIT: Self = Self::new();
+    }
+
+    // Safety: the FreeRTOS mutex keeps other tasks out, and a nested lock from the task that holds it
+    // panics or returns `None`
+    unsafe impl ScopedRawMutex for EspRawMutex {
+        fn try_with_lock<R>(&self, f: impl FnOnce() -> R) -> Option<R> {
+            if self.is_locked_by_current_task() {
+                return None;
+            }
+
+            let _guard = self.0.enter_now()?;
+
+            Some(f())
+        }
+
+        fn with_lock<R>(&self, f: impl FnOnce() -> R) -> R {
+            if self.is_locked_by_current_task() {
+                locked_reentrantly();
+            }
+
+            let _guard = self.0.enter();
+
+            f()
+        }
+
+        fn is_locked(&self) -> bool {
+            !self.0.holder().is_null()
+        }
+    }
+
+    unsafe impl embassy_sync_08::blocking_mutex::raw::RawMutex for EspRawMutex {
         #[allow(clippy::declare_interior_mutable_const)]
         const INIT: Self = Self::new();
 
@@ -877,6 +953,12 @@ pub mod embassy_sync {
 
             f()
         }
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn locked_reentrantly() -> ! {
+        panic!("EspRawMutex locked reentrantly")
     }
 }
 
