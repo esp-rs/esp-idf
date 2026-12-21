@@ -200,7 +200,7 @@ pub const STRUCTS: &[(&str, &[&str])] = &[
     (
         "termios",
         &[
-            "c_iflag", "c_oflag", "c_cflag", "c_lflag", "c_line", "c_cc", "c_ispeed", "c_ospeed",
+            "c_iflag", "c_oflag", "c_cflag", "c_lflag", "c_cc", "c_ispeed", "c_ospeed",
         ],
     ),
     ("timespec", &["tv_sec", "tv_nsec"]),
@@ -310,6 +310,7 @@ pub const CONSTS: &[&str] = &[
     "DT_REG",
     "DT_SOCK",
     "DT_UNKNOWN",
+    "DT_WHT",
     "E2BIG",
     "EACCES",
     "EADDRINUSE",
@@ -824,6 +825,7 @@ pub const CONSTS: &[&str] = &[
 
 /// `(name, symbol)`
 pub const FNS: &[(&str, &str)] = &[
+    ("__errno", "__errno"),
     ("_exit", "_exit"),
     ("abort", "abort"),
     ("abs", "abs"),
@@ -896,7 +898,6 @@ pub const FNS: &[(&str, &str)] = &[
     ("fgetpos", "fgetpos"),
     ("fgets", "fgets"),
     ("fileno", "fileno"),
-    ("flock", "flock"),
     ("fmemopen", "fmemopen"),
     ("fnmatch", "fnmatch"),
     ("fopen", "fopen"),
@@ -1170,7 +1171,6 @@ pub const FNS: &[(&str, &str)] = &[
     ("strcspn", "strcspn"),
     ("strdup", "strdup"),
     ("strerror", "strerror"),
-    ("strerror_r", "strerror_r"),
     ("strlen", "strlen"),
     ("strncasecmp", "strncasecmp"),
     ("strncat", "strncat"),

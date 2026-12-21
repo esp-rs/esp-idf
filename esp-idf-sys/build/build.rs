@@ -186,11 +186,12 @@ fn main() -> anyhow::Result<()> {
         } else {
             bindgen
         };
+        let xtensa = mcu == "esp32" || mcu == "esp32s2" || mcu == "esp32s3";
         let bindgen = bindgen
             .clang_args(build_output.components.clang_args())
             .clang_args(vec![
                 "-target",
-                if mcu != "esp32" && mcu != "esp32s2" && mcu != "esp32s3" {
+                if !xtensa {
                     // Necessary to pass explicitly, because of https://github.com/rust-lang/rust-bindgen/issues/1555
                     "riscv32"
                 } else {
@@ -198,6 +199,13 @@ fn main() -> anyhow::Result<()> {
                     "xtensa"
                 },
             ]);
+        // On Xtensa, `wchar_t` is a 2-byte `unsigned short` with GCC (which builds ESP-IDF), but
+        // a 4-byte `int` with clang
+        let bindgen = if xtensa {
+            bindgen.clang_arg("-fshort-wchar")
+        } else {
+            bindgen
+        };
         Ok(bindgen)
     };
 

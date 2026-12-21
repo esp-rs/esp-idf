@@ -141,7 +141,11 @@ impl Items {
 
 impl<'ast> Visit<'ast> for Items {
     fn visit_item_struct(&mut self, item: &'ast syn::ItemStruct) {
-        if !is_pub(&item.vis) {
+        // An extern type (`extern_ty!`, e.g. `FILE`) has only zero-sized fields, and no layout
+        // to check
+        let extern_ty = !item.fields.is_empty() && item.fields.iter().all(|f| is_zst(&f.ty));
+
+        if !is_pub(&item.vis) || extern_ty {
             return;
         }
 
@@ -305,6 +309,19 @@ fn inventory(libcs: &[Items]) -> String {
 
 fn is_pub(vis: &syn::Visibility) -> bool {
     matches!(vis, syn::Visibility::Public(_))
+}
+
+/// Whether `ty` is `()` or a `PhantomData`
+fn is_zst(ty: &syn::Type) -> bool {
+    match ty {
+        syn::Type::Tuple(tuple) => tuple.elems.is_empty(),
+        syn::Type::Path(path) => path
+            .path
+            .segments
+            .last()
+            .is_some_and(|last| last.ident == "PhantomData"),
+        _ => false,
+    }
 }
 
 /// The package directory of the `libc` selected by `spec`

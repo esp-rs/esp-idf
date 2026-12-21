@@ -14,9 +14,9 @@ use crate::libc_items::{CONSTS, FNS, STRUCTS, TYPES};
 /// Known mismatches, as `(item, cfg)`: the item (`<name>`, or `<struct>::<field>`) is checked only
 /// where `cfg` holds, or never if it is `None`. The entry of a struct covers its fields too.
 const MISMATCHES: &[(&str, Option<&str>)] = &[
-    // On Xtensa, GCC (which builds ESP-IDF) has a 2-byte `unsigned short`, but the bindings, which
-    // clang makes, have another type
+    // On Xtensa, a 2-byte `unsigned short` in ESP-IDF, but a `u32` in libc before 0.2.192
     ("wchar_t", Some("not(target_arch = \"xtensa\")")),
+    ("wmemchr", Some("not(target_arch = \"xtensa\")")),
     // LWIP sizes it for the largest sockaddr, while libc assumes that IPv6 is there
     ("sockaddr_storage", Some("esp_idf_lwip_ipv6")),
     // Without IPv6, LWIP defines them as `AF_UNSPEC` (0), while libc has 10
@@ -37,15 +37,14 @@ const MISMATCHES: &[(&str, Option<&str>)] = &[
     ("termios::c_cc", None),
     // libc's `gethostname` returns nothing, and takes an `ssize_t` rather than a `size_t` length
     ("gethostname", None),
-    // libc's `strerror_r` links the GNU one (returning a `char *`), not `__xpg_strerror_r`
-    ("strerror_r", None),
 ];
 
 /// Known signedness mismatches, as `(item, cfg)` like `MISMATCHES`: the signedness of the item (of
 /// all its integers, if a function) is checked only where `cfg` holds, while its size always is
 const SIGNEDNESS_MISMATCHES: &[(&str, Option<&str>)] = &[
-    // `int` in ESP-IDF on RISC-V, `u32` in libc
+    // `int` in ESP-IDF on RISC-V, `u32` in libc before 0.2.192
     ("wchar_t", None),
+    ("wmemchr", None),
     // A struct of one `u32` in libc, an `unsigned long` in ESP-IDF: the same layout
     ("sigaction::sa_mask", None),
     // An opaque pointer in libc, an `int` in picolibc: the same size

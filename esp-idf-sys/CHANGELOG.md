@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Run the build script again when `package.metadata.esp-idf-sys` of the root crate or of a direct dependency changes, when a `component_dirs` folder or a file below it changes, or when a file that `ESP_IDF_SYS_EXTRA_COMPONENTS_FILE` names changes. Before, such a change had no effect until something else made the build script run. An edit of an unrelated part of such a `Cargo.toml` now also runs the build script once. A `component_dirs` folder that holds the build output (for example `.` with the default target dir) is not tracked, as its contents change on each build
+- `checks/libc.rs`: build with `libc` 0.2.192, which no longer declares `flock` for ESP-IDF (#673)
+- Bindings on Xtensa: `wchar_t` is a 2-byte `unsigned short`, as with GCC, rather than a 4-byte `int` (#668)
 
 ## [0.39.0] - 2026-11-23
 
