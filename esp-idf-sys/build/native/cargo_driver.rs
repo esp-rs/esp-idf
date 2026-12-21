@@ -99,6 +99,12 @@ pub fn build() -> Result<EspIdfBuildOutput> {
 
         if install_clang {
             subtools.push(chip.clang_toolchain(version.as_ref().ok()));
+
+            // Since ESP-IDF v5.5, `libclang` is not in `esp-clang`, but in this separate tool
+            let tools_json = fs::read_to_string(path_buf![tree.path(), "tools", "tools.json"]);
+            if tools_json.is_ok_and(|tools_json| tools_json.contains("\"esp-clang-libs\"")) {
+                subtools.push("esp-clang-libs");
+            }
         }
 
         subtools.extend(chip.esp_rom_elfs(version.as_ref().ok()));
@@ -587,30 +593,47 @@ pub fn build() -> Result<EspIdfBuildOutput> {
         if env::var_os("LIBCLANG_PATH").is_none() {
             setup_clang_env(None)?;
         }
-    } else if let Some(clang) =
-        which::which_in_global("clang", Some(idf.exported_path.clone()))?.next()
-    {
-        // Found a `clang` binary on the path
-        // Check if its `lib` directory contains `libclang`
-        //
-        // Why is this check necessary? See:
-        // https://github.com/espressif/llvm-project/issues/108
-
-        let lib_path = clang
-            .parent()
-            .and_then(|clang| clang.parent())
-            .map(|clang| clang.join("lib"));
-
-        let has_libclang = lib_path
-            .as_deref()
-            .and_then(|lib_path| fs::read_dir(lib_path).ok())
-            .map(|dir| {
-                dir.filter_map(|entry| entry.ok())
-                    .any(|entry| entry.file_name().to_string_lossy().starts_with("libclang."))
+    } else {
+        // The `esp-clang-libs` tool (ESP-IDF v5.5+) has no `export_paths`, so its `PATH` entry
+        // is its version directory
+        let clang_libs = env::split_paths(&idf.exported_path)
+            .find(|dir| {
+                dir.parent().and_then(Path::file_name) == Some(OsStr::new("esp-clang-libs"))
             })
-            .unwrap_or(false);
+            .map(|dir| dir.join("esp-clang"));
 
-        setup_clang_env(has_libclang.then_some(lib_path.as_deref().unwrap()))?;
+        // Older `esp-clang` tools have `libclang` next to `clang`, but not always. See:
+        // https://github.com/espressif/llvm-project/issues/108
+        let clang = which::which_in_global("clang", Some(idf.exported_path.clone()))?
+            .next()
+            .and_then(|clang| clang.parent()?.parent().map(Path::to_path_buf));
+
+        // An activated ESP-IDF v6+ environment exports the `lib` directory of `esp-clang-libs`
+        let activated_clang_libs = env::var_os("ESP_CLANG_LIBS_PATH")
+            .and_then(|lib| Path::new(&lib).parent().map(Path::to_path_buf));
+
+        let roots = [clang_libs, clang, activated_clang_libs];
+
+        if roots.iter().any(Option::is_some) {
+            let libclang_dir = roots.iter().flatten().find_map(|root| libclang_dir(root));
+
+            if let Some(libclang_dir) = &libclang_dir {
+                eprintln!("Using libclang from '{}'", libclang_dir.display());
+
+                // Windows looks up the DLLs which `libclang.dll` needs in `PATH`
+                if cfg!(windows) {
+                    let path = env::var_os("PATH").unwrap_or_default();
+                    env::set_var(
+                        "PATH",
+                        env::join_paths(
+                            std::iter::once(libclang_dir.clone()).chain(env::split_paths(&path)),
+                        )?,
+                    );
+                }
+            }
+
+            setup_clang_env(libclang_dir.as_deref())?;
+        }
     }
 
     let gcc_ld_name = format!("{}-ld", chip.gcc_toolchain(version.as_ref()));
@@ -754,6 +777,19 @@ fn copy_binaries_to_target_folder() -> Result<()> {
     })?;
 
     Ok(())
+}
+
+/// The directory with `libclang` in the clang installation at `root`: `bin` on Windows, where
+/// `libclang.dll` is, `lib` elsewhere
+fn libclang_dir(root: &Path) -> Option<PathBuf> {
+    let dir = root.join(if cfg!(windows) { "bin" } else { "lib" });
+
+    let has_libclang = fs::read_dir(&dir)
+        .ok()?
+        .filter_map(|entry| entry.ok())
+        .any(|entry| entry.file_name().to_string_lossy().starts_with("libclang."));
+
+    has_libclang.then_some(dir)
 }
 
 /// The folder of the build profile (e.g. `target/xtensa-esp32-espidf/release`) that holds

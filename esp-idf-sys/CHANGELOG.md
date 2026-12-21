@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Run the build script again when `package.metadata.esp-idf-sys` of the root crate or of a direct dependency changes, when a `component_dirs` folder or a file below it changes, or when a file that `ESP_IDF_SYS_EXTRA_COMPONENTS_FILE` names changes. Before, such a change had no effect until something else made the build script run. An edit of an unrelated part of such a `Cargo.toml` now also runs the build script once. A `component_dirs` folder that holds the build output (for example `.` with the default target dir) is not tracked, as its contents change on each build
 - `checks/libc.rs`: build with `libc` 0.2.192, which no longer declares `flock` for ESP-IDF (#673)
 - Bindings on Xtensa: `wchar_t` is a 2-byte `unsigned short`, as with GCC, rather than a 4-byte `int` (#668)
+- USB Host bindings with ESP-IDF v6, where the USB Host Library is the `espressif/usb` managed component (#671)
+- `ESP_IDF_INSTALL_CLANG`: also install `esp-clang-libs`, which has `libclang` since ESP-IDF v5.5, and use its `libclang`. On Windows, look for `libclang.dll` in `bin` and put that directory on `PATH` (#672)
 
 ## [0.39.0] - 2026-11-23
 

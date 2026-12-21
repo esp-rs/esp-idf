@@ -766,8 +766,10 @@
 #include "esp_pthread.h"
 #endif
 
-#ifdef ESP_IDF_COMP_USB_ENABLED
-#ifdef CONFIG_USB_OTG_SUPPORTED
+// Since ESP-IDF v6.0, the USB Host Library is the `espressif/usb` managed component
+#if defined(ESP_IDF_COMP_USB_ENABLED) || defined(ESP_IDF_COMP_ESPRESSIF__USB_ENABLED)
+// `CONFIG_USB_OTG_SUPPORTED` is only kept for compatibility in `espressif/usb`
+#if defined(CONFIG_USB_OTG_SUPPORTED) || defined(CONFIG_SOC_USB_OTG_SUPPORTED)
 #include "usb/usb_host.h"
 #endif
 #endif
