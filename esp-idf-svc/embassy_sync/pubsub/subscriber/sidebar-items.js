@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"struct":["DynSubscriber","Sub","Subscriber","SubscriberWaitFuture"]};
+window.SIDEBAR_ITEMS = {"struct":["DynSubscriber","SendDynSubscriber","Sub","Subscriber","SubscriberWaitFuture"]};

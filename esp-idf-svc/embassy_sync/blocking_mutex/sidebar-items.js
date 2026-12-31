@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"mod":["raw"],"struct":["Mutex","ThreadModeMutex"],"type":["CriticalSectionMutex","NoopMutex"]};
+window.SIDEBAR_ITEMS = {"mod":["raw"],"struct":["Mutex"],"type":["CriticalSectionMutex","NoopMutex","PanicMutex"]};

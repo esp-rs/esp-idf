@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"enum":["Resolution"],"struct":["TimerConfig"]};
+window.SIDEBAR_ITEMS = {"enum":["Resolution"],"struct":["ChannelConfig","TimerConfig"]};

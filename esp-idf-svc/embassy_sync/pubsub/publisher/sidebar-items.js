@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"struct":["DynImmediatePublisher","DynPublisher","ImmediatePub","ImmediatePublisher","Pub","PubSink","Publisher","PublisherWaitFuture"]};
+window.SIDEBAR_ITEMS = {"struct":["DynImmediatePublisher","DynPublisher","ImmediatePub","ImmediatePublisher","Pub","PubSink","Publisher","PublisherWaitFuture","SendDynImmediatePublisher","SendDynPublisher"]};

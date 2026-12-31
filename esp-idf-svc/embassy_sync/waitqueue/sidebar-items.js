@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"struct":["AtomicWaker","GenericAtomicWaker","MultiWakerRegistration","WakerRegistration"]};
+window.SIDEBAR_ITEMS = {"struct":["AtomicWaker","CriticalSectionWaker","MultiWakerRegistration","WakerRegistration"]};

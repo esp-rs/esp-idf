@@ -175,7 +175,7 @@
 <a href=#175 id=175 data-nosnippet>175</a>                { <span class="kw">crate</span>::sys::ESP_ERR_INVALID_STATE },
 <a href=#176 id=176 data-nosnippet>176</a>            &gt;())
 <a href=#177 id=177 data-nosnippet>177</a>        } <span class="kw">else </span>{
-<a href=#178 id=178 data-nosnippet>178</a>            <span class="kw">let </span>_guard = TAKEN_CS.enter();
+<a href=#178 id=178 data-nosnippet>178</a>            <span class="kw">let </span>_guard = TAKEN_CS.try_enter()<span class="question-mark">?</span>;
 <a href=#179 id=179 data-nosnippet>179</a>
 <a href=#180 id=180 data-nosnippet>180</a>            <span class="kw">if </span>!TAKEN.load(core::sync::atomic::Ordering::SeqCst) {
 <a href=#181 id=181 data-nosnippet>181</a>                TAKEN.store(<span class="bool-val">true</span>, core::sync::atomic::Ordering::SeqCst);
