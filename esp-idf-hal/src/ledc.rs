@@ -91,12 +91,18 @@ pub mod config {
     pub struct ChannelConfig {
         /// Inverts the output, so that duty 0, `disable()` and the stop drive the pin high.
         pub output_invert: bool,
+        /// Allow using struct syntax,
+        /// but signal users other fields may be added
+        /// so `..Default::default()` should be used.
+        #[doc(hidden)]
+        pub _non_exhaustive: (),
     }
 
     impl ChannelConfig {
         pub const fn new() -> Self {
             Self {
                 output_invert: false,
+                _non_exhaustive: (),
             }
         }
 

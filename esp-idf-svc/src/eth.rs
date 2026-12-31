@@ -107,6 +107,7 @@ pub enum RmiiEthChipset {
 /// The PHY of an RGMII link (see [`EthDriver::new_rgmii`]).
 #[cfg(all(esp32s31, esp_idf_eth_use_esp32_emac))]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum RgmiiEthChipset {
     /// Use the generic IEEE 802.3-compliant PHY driver.
     Generic,

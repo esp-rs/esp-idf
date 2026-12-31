@@ -1,6 +1,6 @@
 [package]
 name = "esp-idf-svc"
-version = "0.54.2"
+version = "0.54.3"
 authors = ["Ivan Markov <ivan.markov@gmail.com>"]
 edition.workspace = true
 rust-version.workspace = true
