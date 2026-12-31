@@ -830,7 +830,7 @@ impl Frame {
     }
 
     pub fn data(&self) -> &[u8] {
-        &self.0.data[..self.dlc()]
+        &self.0.data[..self.dlc().min(self.0.data.len())]
     }
 }
 
