@@ -1373,7 +1373,7 @@
 <a href=#1373 id=1373 data-nosnippet>1373</a>    <span class="kw">use </span>core::sync::atomic::Ordering;
 <a href=#1374 id=1374 data-nosnippet>1374</a>
 <a href=#1375 id=1375 data-nosnippet>1375</a>    <span class="kw">if </span>!ISR_SERVICE_ENABLED.load(Ordering::SeqCst) {
-<a href=#1376 id=1376 data-nosnippet>1376</a>        <span class="kw">let </span>_guard = ISR_SERVICE_ENABLED_CS.enter();
+<a href=#1376 id=1376 data-nosnippet>1376</a>        <span class="kw">let </span>_guard = ISR_SERVICE_ENABLED_CS.try_enter()<span class="question-mark">?</span>;
 <a href=#1377 id=1377 data-nosnippet>1377</a>
 <a href=#1378 id=1378 data-nosnippet>1378</a>        <span class="kw">if </span>!ISR_SERVICE_ENABLED.load(Ordering::SeqCst) {
 <a href=#1379 id=1379 data-nosnippet>1379</a>            <span class="macro">esp!</span>(<span class="kw">unsafe </span>{ gpio_install_isr_service(ISR_ALLOC_FLAGS.load(Ordering::SeqCst) <span class="kw">as _</span>) })<span class="question-mark">?</span>;

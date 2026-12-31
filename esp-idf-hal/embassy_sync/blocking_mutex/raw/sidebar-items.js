@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"struct":["CriticalSectionRawMutex","NoopRawMutex","ThreadModeRawMutex"],"trait":["RawMutex"]};
+window.SIDEBAR_ITEMS = {"struct":["CriticalSectionRawMutex","NoopRawMutex","PanicRawMutex"],"trait":["ConstInit","RawMutex","ScopedRawMutex"]};

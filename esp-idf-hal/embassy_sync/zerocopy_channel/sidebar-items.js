@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"struct":["Channel","Receiver","Sender"]};
+window.SIDEBAR_ITEMS = {"struct":["Channel","ReceiveSlot","Receiver","SendSlot","Sender"]};

@@ -62,7 +62,7 @@
 <a href=#62 id=62 data-nosnippet>62</a>        </span>};
 <a href=#63 id=63 data-nosnippet>63</a>
 <a href=#64 id=64 data-nosnippet>64</a>        {
-<a href=#65 id=65 data-nosnippet>65</a>            <span class="kw">let </span>_cs = USED_CS.enter();
+<a href=#65 id=65 data-nosnippet>65</a>            <span class="kw">let </span>_cs = USED_CS.try_enter()<span class="question-mark">?</span>;
 <a href=#66 id=66 data-nosnippet>66</a>
 <a href=#67 id=67 data-nosnippet>67</a>            <span class="kw">if </span>USED.load(Ordering::SeqCst) == <span class="number">0 </span>{
 <a href=#68 id=68 data-nosnippet>68</a>                <span class="macro">esp!</span>(<span class="kw">unsafe </span>{ sdspi_host_init() })<span class="question-mark">?</span>;

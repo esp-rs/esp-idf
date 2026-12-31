@@ -1,0 +1,9 @@
+(function() {
+    const implementors = Object.fromEntries([["embassy_sync",[["impl <a class=\"trait\" href=\"embassy_sync/blocking_mutex/raw/trait.ScopedRawMutex.html\" title=\"trait embassy_sync::blocking_mutex::raw::ScopedRawMutex\">ScopedRawMutex</a> for <a class=\"struct\" href=\"embassy_sync/blocking_mutex/raw/struct.CriticalSectionRawMutex.html\" title=\"struct embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex\">CriticalSectionRawMutex</a>",0],["impl <a class=\"trait\" href=\"embassy_sync/blocking_mutex/raw/trait.ScopedRawMutex.html\" title=\"trait embassy_sync::blocking_mutex::raw::ScopedRawMutex\">ScopedRawMutex</a> for <a class=\"struct\" href=\"embassy_sync/blocking_mutex/raw/struct.NoopRawMutex.html\" title=\"struct embassy_sync::blocking_mutex::raw::NoopRawMutex\">NoopRawMutex</a>",0],["impl <a class=\"trait\" href=\"embassy_sync/blocking_mutex/raw/trait.ScopedRawMutex.html\" title=\"trait embassy_sync::blocking_mutex::raw::ScopedRawMutex\">ScopedRawMutex</a> for <a class=\"struct\" href=\"embassy_sync/blocking_mutex/raw/struct.PanicRawMutex.html\" title=\"struct embassy_sync::blocking_mutex::raw::PanicRawMutex\">PanicRawMutex</a>",0]]],["esp_idf_hal",[["impl <a class=\"trait\" href=\"mutex_traits/trait.ScopedRawMutex.html\" title=\"trait mutex_traits::ScopedRawMutex\">ScopedRawMutex</a> for <a class=\"struct\" href=\"esp_idf_hal/task/embassy_sync/struct.EspRawMutex.html\" title=\"struct esp_idf_hal::task::embassy_sync::EspRawMutex\">EspRawMutex</a>",0]]],["mutex_traits",[]]]);
+    if (window.register_implementors) {
+        window.register_implementors(implementors);
+    } else {
+        window.pending_implementors = implementors;
+    }
+})()
+//{"start":59,"fragment_lengths":[1116,325,20]}
