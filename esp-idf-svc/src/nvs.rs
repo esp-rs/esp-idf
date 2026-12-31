@@ -455,9 +455,6 @@ impl<T: NvsPartitionId> EspNvs<T> {
     pub fn set_blob(&self, name: &str, buf: &[u8]) -> Result<(), EspError> {
         let c_key = to_cstring_arg(name)?;
 
-        // start by just clearing this key
-        unsafe { nvs_erase_key(self.1, c_key.as_ptr()) };
-
         esp!(unsafe { nvs_set_blob(self.1, c_key.as_ptr(), buf.as_ptr().cast(), buf.len()) })?;
 
         esp!(unsafe { nvs_commit(self.1) })?;
@@ -526,9 +523,6 @@ impl<T: NvsPartitionId> EspNvs<T> {
     pub fn set_str(&self, name: &str, val: &str) -> Result<(), EspError> {
         let c_key = to_cstring_arg(name)?;
         let c_val = to_cstring_arg(val)?;
-
-        // start by just clearing this key
-        unsafe { nvs_erase_key(self.1, c_key.as_ptr()) };
 
         esp!(unsafe { nvs_set_str(self.1, c_key.as_ptr(), c_val.as_ptr(),) })?;
 
