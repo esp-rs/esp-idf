@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- `checks/libc.rs`: build with picolibc 1.8.12 (ESP-IDF v6.3), which renumbered the `_SC_*` constants. ESP-IDF's `sysconf` only knows `_SC_NPROCESSORS_CONF` and `_SC_NPROCESSORS_ONLN`: take these from `esp-idf-sys` rather than from `libc`
+
 ## [0.39.1] - 2026-12-31
 
 ### Fixed

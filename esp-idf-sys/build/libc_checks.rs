@@ -37,6 +37,9 @@ const MISMATCHES: &[(&str, Option<&str>)] = &[
     ("termios::c_cc", None),
     // libc's `gethostname` returns nothing, and takes an `ssize_t` rather than a `size_t` length
     ("gethostname", None),
+    // 138 and 139 in picolibc 1.8.12, 9 and 10 in libc, newlib and older picolibc
+    ("_SC_NPROCESSORS_CONF", None),
+    ("_SC_NPROCESSORS_ONLN", None),
 ];
 
 /// Known signedness mismatches, as `(item, cfg)` like `MISMATCHES`: the signedness of the item (of
@@ -410,7 +413,14 @@ pub fn generate(bindings_file: &Path, out_file: &Path) -> Result<()> {
         });
     }
 
-    for name in CONSTS.iter().filter(|name| bindings.has_int_const(name)) {
+    // ESP-IDF's `sysconf` rejects all other `_SC_*` constants, and their values depend on the version
+    // of picolibc
+    let relevant = |name: &str| !name.starts_with("_SC_") || name.starts_with("_SC_NPROCESSORS_");
+
+    for name in CONSTS
+        .iter()
+        .filter(|name| relevant(name) && bindings.has_int_const(name))
+    {
         checks.add(name, None, &format!("check_constants!({name});"));
     }
 

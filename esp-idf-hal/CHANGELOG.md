@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- GPIO and I2S PDM TX: build with ESP-IDF v6.3, which has new fields in `gpio_config_t` and `i2s_pdm_tx_gpio_config_t`
+
 ## [0.48.1] - 2026-12-31
 
 ### Added

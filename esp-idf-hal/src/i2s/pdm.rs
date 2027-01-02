@@ -936,6 +936,7 @@ pub(super) mod config {
         }
 
         /// Convert to the ESP-IDF SDK `i2s_pdm_tx_gpio_config_t` representation.
+        #[allow(clippy::needless_update)]
         #[cfg(esp_idf_soc_i2s_hw_version_1)]
         pub(crate) fn as_sdk<'d>(
             &self,
@@ -952,10 +953,12 @@ pub(super) mod config {
                 clk: clk.pin() as _,
                 dout: dout.pin() as _,
                 invert_flags,
+                ..Default::default() // dout_neg and dout_differential in ESP-IDF v6.3+
             }
         }
 
         /// Convert to the ESP-IDF SDK `i2s_pdm_tx_gpio_config_t` representation.
+        #[allow(clippy::needless_update)]
         #[cfg(esp_idf_soc_i2s_hw_version_2)]
         pub(crate) fn as_sdk<'d>(
             &self,
@@ -980,6 +983,7 @@ pub(super) mod config {
                 dout: dout.pin() as _,
                 dout2,
                 invert_flags,
+                ..Default::default() // dout*_neg and dout*_differential in ESP-IDF v6.3+
             }
         }
     }

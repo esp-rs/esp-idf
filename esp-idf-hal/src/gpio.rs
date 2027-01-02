@@ -1411,6 +1411,7 @@ pub(crate) unsafe fn rtc_reset_pin(pin: i32) -> Result<(), EspError> {
 
 // The default esp-idf gpio_reset function sets a pull-up. If that behaviour is
 // not desired this function can be used instead.
+#[allow(clippy::needless_update)]
 #[inline]
 fn gpio_reset_without_pull(pin: gpio_num_t) -> Result<(), EspError> {
     let cfg = gpio_config_t {
@@ -1424,6 +1425,7 @@ fn gpio_reset_without_pull(pin: gpio_num_t) -> Result<(), EspError> {
             not(esp_idf_version_major = "4")
         ))]
         hys_ctrl_mode: esp_idf_sys::gpio_hys_ctrl_mode_t_GPIO_HYS_SOFT_DISABLE,
+        ..Default::default() // output_init_level in ESP-IDF v6.3+
     };
 
     unsafe {
