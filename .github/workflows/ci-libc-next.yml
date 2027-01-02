@@ -5,10 +5,9 @@ name: CILibcNext
 # is published. Two independent jobs:
 # - `std`: `std` alone against libc-0.2, with the toolchain users build with (the latest nightly for
 #   riscv32imc, `esp` for Xtensa); no ESP-IDF is needed for that
-# - `checks`: `esp-idf-sys` against libc-0.2, with newlib and with picolibc, and with a toolchain whose
-#   `std` builds with its own libc, so that a `std` broken by libc-0.2 does not hide the checks. It then
-#   builds with the known mismatches as well, which the checks skip, lists them, and fails while there
-#   are any
+# - `checks`: `esp-idf-sys` against libc-0.2, with newlib and with picolibc, while `std` keeps the libc
+#   of its lockfile, so that a `std` broken by libc-0.2 does not hide the checks. It then builds with the
+#   known mismatches as well, which the checks skip, lists them, and fails while there are any
 #
 # To use few of the runners which the esp-rs organization shares, Monday to Saturday run the `checks`
 # with a subset of their matrix, and Sunday and manual runs with the full matrix (`checks-full`). Every
@@ -27,9 +26,6 @@ concurrency:
 
 env:
   rust_toolchain: nightly
-  # For the `checks` job on riscv32imc: the `std` of newer nightlies does not build with its own
-  # libc (0.2.191) for ESP-IDF (rust-lang/rust#164555)
-  rust_toolchain_pinned: nightly-2026-10-19
   CARGO_INCREMENTAL: 0
   CARGO_TERM_COLOR: always
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -144,8 +140,8 @@ jobs:
       - name: Setup | Rust
         if: matrix.target == 'riscv32imc-esp-espidf'
         run: |
-          .github/retry.sh rustup toolchain install ${{ env.rust_toolchain_pinned }} --profile minimal --component rustfmt,rust-src
-          rustup default ${{ env.rust_toolchain_pinned }}
+          .github/retry.sh rustup toolchain install ${{ env.rust_toolchain }} --profile minimal --component rustfmt,rust-src
+          rustup default ${{ env.rust_toolchain }}
 
       - name: Setup | Rust for Xtensa
         if: matrix.target != 'riscv32imc-esp-espidf'
